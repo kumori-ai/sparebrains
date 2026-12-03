@@ -3,6 +3,16 @@
 Dated, with receipts. Re-open one only with new evidence; otherwise it stands.
 Everything NOT here is open and lives in `PLAN.md` §6.
 
+## 2026-12-03
+
+- **The Ministral size series is closed, not re-pinned (#191).** Mistral's API went paid-only on 2026-11-25 (every
+  key 402; kumori b3c04674 retired its lanes), kumori has answered `404 unknown backend` for all three rungs since
+  2026-11-28T16:38Z (180 `lane_gone` rows in `ledger/speed`), and every attempt run since went red on GONE_EXIT (10
+  runs, 46166006750 to 47107097283). The rungs move to `ENDED_SIZE_LANES`; their rows stay as a closed series
+  (3B/8B/14B, 2026-10-24 to 2026-11-27). Not re-pinned: as of 2026-12-03 no free family on kumori has three clean
+  sizes (Qwen3, Gemma 4 and Llama 3 show one or two, mostly fine-tunes), and a new family is a new series by the rule
+  above. The weekly series on `agnes-agnes-2-5-flash` (active) continues.
+
 ## 2026-11-28
 
 - **open14: Goedel-Prover-V2-32B against its 8B on the open problems, pre-registered (#534).** The 32B's only open

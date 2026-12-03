@@ -66,7 +66,13 @@ RESOLVE_LANE = "agnes-agnes-2-5-flash"
 RESOLVE_PER_WEEK = (3, 3)        # problems a week: first solved that week, still open at its end
 # The size series (2026-10-24, non-negotiable 6; DECISIONS.md): solved targets re-run by one model family at three
 # sizes, dated snapshots, with this week's chain. A pilot: 45 problems frozen once, per rung, weights kept.
-SIZE_LANES = (("mistral-ministral-3b-2512", 3), ("mistral-ministral-8b-2512", 8), ("mistral-ministral-14b-2512", 14))
+# Ended 2026-11-28: Mistral's API went paid-only on 2026-11-25 (every key 402, kumori b3c04674 retired its lanes) and
+# kumori answers 404 for all three since 2026-11-28T16:38Z, so every attempt run went red on GONE_EXIT. Their rows
+# stay in ledger/speed as a closed series. No free family has three clean sizes on kumori as of 2026-12-03, so the
+# series is not re-pinned; a new family starts a new series (task #191) when one exists.
+ENDED_SIZE_LANES = (("mistral-ministral-3b-2512", 3), ("mistral-ministral-8b-2512", 8),
+                    ("mistral-ministral-14b-2512", 14))
+SIZE_LANES = ()
 SOLVED_CUTOFF = "2026-10-24T00:00:00+00:00"   # eligible: first accepted before this
 SOLVED_N, SOLVED_MIN_PER_RUNG = 45, 3
 MAX_REQUESTS = 80                # per process (one slice): every request, retries included
@@ -770,8 +776,8 @@ def resolve_main(args, run_id, chain, names_ix, lean):
             return resolve_round(queue, lanes, ask_for, text_for, lean.judge_text, chain_fn, write, budget, owed,
                                  deadline, stop_at_raw, gone)
         return go
-    code = run_rounds([round_for("weekly", [RESOLVE_LANE], False),
-                       round_for("solved", [l for l, _ in SIZE_LANES], True)])
+    code = run_rounds([round_for("weekly", [RESOLVE_LANE], False)]
+                      + ([round_for("solved", [l for l, _ in SIZE_LANES], True)] if SIZE_LANES else []))
     print(f"resolve: {sum(1 for _ in open(out)) if out.exists() else 0} rows in {out.relative_to(ROOT)}, "
           f"{args.max_requests - budget.left} requests", flush=True)
     return code

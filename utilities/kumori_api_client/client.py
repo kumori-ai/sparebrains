@@ -423,7 +423,7 @@ def llm_chat_resilient(backends=None, messages=None, max_tokens=500, temperature
                        system=None, min_chars=1, debug=False, app_name=None,
                        min_quality_tier=None, require_capabilities=None,
                        budget_ms=None, allow_degrade=None, retry_on_5xx=True, max_attempts=None,
-                       task=None, include_metadata=False):
+                       task=None, include_metadata=False, prefer_fit=False):
     """Server-side fallback chat. Returns (text, winning_backend,
     attempt_log_list, debug_info). The contract (how lanes are chosen, key tiers,
     every error_code and what to do) is kumori/shared/kumori_api_client/README.md
@@ -444,6 +444,8 @@ def llm_chat_resilient(backends=None, messages=None, max_tokens=500, temperature
             'summarize', 'translate', 'chat' exclude reasoning lanes (a tier is a floor, so without
             this 'low' still ranks groq's reasoning lane first); 'prove', 'math', 'plan', 'code',
             'analyze' require them. The server answers 400 with the list for an unknown task.
+        prefer_fit: True tries last the lanes where 4 of your last 5 calls got no answer (llm_lane_outcomes);
+            reorders, never drops a lane
 
     include_metadata: opt in to (text, backend, attempts, debug, {'quality_tier', 'degraded_to'}); the default
     stays the historical four values.
@@ -471,6 +473,8 @@ def llm_chat_resilient(backends=None, messages=None, max_tokens=500, temperature
         body['max_attempts'] = int(max_attempts)
     if task:
         body['task'] = task
+    if prefer_fit:
+        body['prefer_fit'] = True
     if system:
         body['system'] = system
     if debug:
