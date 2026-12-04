@@ -1,0 +1,1 @@
+{"run_id": "47266140912", "run_attempt": "1", "ts": "2026-12-04T04:24:47+00:00", "problem": "minif2f/test/algebra_apbmpcneq0_aeq0anbeq0anceq0", "calls": 45, "accepts": 0, "relay_rows": 28, "woken_by": {"kind": "daily"}, "backed_off": true}
