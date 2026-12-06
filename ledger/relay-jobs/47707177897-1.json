@@ -1,0 +1,1 @@
+{"run_id": "47707177897", "run_attempt": "1", "ts": "2026-12-06T22:01:17+00:00", "problem": "minif2f/test/imo_1992_p1", "calls": 31, "accepts": 0, "relay_rows": 14, "woken_by": {"kind": "daily"}, "backed_off": true}
