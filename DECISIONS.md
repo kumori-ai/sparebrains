@@ -3,6 +3,33 @@
 Dated, with receipts. Re-open one only with new evidence; otherwise it stands.
 Everything NOT here is open and lives in `PLAN.md` §6.
 
+## 2026-12-07
+
+- **Claude Haiku 5.5 passes 11 of the 14 open minif2f/test problems the free pool could not; the local 8B prover
+  passes none.** Measured 2026-12-07, local runs, every candidate Lean-checked in one ghost TUF job per round
+  (`check_on_tuf.py`, pinned Lean 4.33.1 + Mathlib, canary_broken rejected and canary_sorry flagged in every job), plus
+  static checks (exact statement and header, one theorem, no banned tokens) and `#print axioms` standard only.
+  - Bare (statement only, no blueprint, hints or tools), 2 tries x 14: 10 of 14 problems, 14 of 28 tries; 6 tries
+    returned no code (the reply said it could not run Lean). TUF 1,390 s.
+  - Plus one Lean-error repair round on the 4 misses (up to 2 rounds, 12 calls): `imo_1985_p6` passes on both tries
+    in round 1, so 1 of 4. `amc12a_2021_p12` compiled in round 2 but uses `set_option maxHeartbeats` and fails the
+    static check; not counted. `amc12b_2021_p13` and `imoshortlist_2007_algebra_p6` returned no usable code.
+  - Same open set, other tiers: Goedel-Prover-V2-8B on TUF/ROG, Dec 6, 0 of 99 tries (k=8 sampling, correction,
+    repair); the free API ladder made 2 first-time solves Nov 16 to Dec 6 (accepts/answered 302/3,839, 48% of graded
+    tries lost before the kernel). On Dec 5 a 3-problem pair showed no blueprint lift for Haiku (3/6 bare, 3/6
+    blueprint); the one measured blueprint lift is the Goedel-8B pilot (0/2 cold, 1/2 blueprint, Nov 22-26).
+  - Read: these problems were open to the free pool, not hard for a small Claude model. Haiku sits near ceiling on
+    them, so tool lift shows only on the 4 misses (1 of 4 from the repair round, n = 4).
+  - Caveats: the calls ran through `work ask claude`, and 3 replies show an extra turn about "non-negotiables" and
+    "lab calls" (a reader-side hook or the global rules), so "bare" is bare of our project tools, not of that path.
+    Unconfirmed source.
+  - `numbertheory_exk2powkeqapb2mulbpa2_aeq1` posted as Andy's hand-off on #69 on his typed yes and accepted by the
+    kernel (issuecomment-7494542144). This is not held under the 2026-11-21 rule: that rule held back a frontier
+    director's proofs, while Haiku is the small-model result the project measures, and it is labeled by model. The
+    other 10 hand-offs are drafted locally and post only on a typed yes each.
+  - Artifacts (gitignored, maintainer checkout): `.lake/guided/haiku-open14-2026-12-07/`,
+    `.lake/guided/haiku-repair4-2026-12-07/`, `.lake/guided/haiku-paired-2026-12-05/`.
+
 ## 2026-12-03
 
 - **The Ministral size series is closed, not re-pinned (#191).** Mistral's API went paid-only on 2026-11-25 (every
