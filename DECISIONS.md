@@ -20,9 +20,12 @@ Everything NOT here is open and lives in `PLAN.md` §6.
     blueprint); the one measured blueprint lift is the Goedel-8B pilot (0/2 cold, 1/2 blueprint, Nov 22-26).
   - Read: these problems were open to the free pool, not hard for a small Claude model. Haiku sits near ceiling on
     them, so tool lift shows only on the 4 misses (1 of 4 from the repair round, n = 4).
-  - Caveats: the calls ran through `work ask claude`, and 3 replies show an extra turn about "non-negotiables" and
-    "lab calls" (a reader-side hook or the global rules), so "bare" is bare of our project tools, not of that path.
-    Unconfirmed source.
+  - Caveat, confirmed by the kumori window (kumori `dev/tools/work_ask.py:71`): `work ask claude` runs
+    `claude -p --permission-mode plan` under the user's config, so the maintainer's global CLAUDE.md, rules and hooks
+    were in context, and plan mode explains the 6 refusals. "Bare" above means "Haiku through Claude Code with no
+    proof tools", not model-alone. Both arms share that path, so the 10/14 vs 11/14 pair holds as a comparison. A
+    model-alone arm needs a clean harness (direct `claude -p` with its own system prompt, limited setting sources,
+    no plan mode).
   - `numbertheory_exk2powkeqapb2mulbpa2_aeq1` posted as Andy's hand-off on #69 on his typed yes and accepted by the
     kernel (issuecomment-7494542144). This is not held under the 2026-11-21 rule: that rule held back a frontier
     director's proofs, while Haiku is the small-model result the project measures, and it is labeled by model. The
