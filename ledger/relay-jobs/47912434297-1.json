@@ -1,0 +1,1 @@
+{"run_id": "47912434297", "run_attempt": "1", "ts": "2026-12-07T20:34:34+00:00", "problem": "minif2f/test/amc12a_2021_p12", "calls": 22, "accepts": 0, "relay_rows": 7, "woken_by": {"kind": "model", "model": "stealth/tinsel-alpha"}, "backed_off": true}
