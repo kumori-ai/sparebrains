@@ -1,0 +1,1 @@
+{"run_id": "48650747519", "run_attempt": "1", "ts": "2026-12-10T21:25:51+00:00", "problem": "minif2f/test/imo_1997_p5", "calls": 29, "accepts": 0, "relay_rows": 14, "woken_by": {"kind": "model", "model": "~recursive/flint-latest:free"}, "backed_off": true}
