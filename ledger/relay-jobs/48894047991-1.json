@@ -1,0 +1,1 @@
+{"run_id": "48894047991", "run_attempt": "1", "ts": "2026-12-11T23:02:59+00:00", "problem": "minif2f/test/amc12a_2021_p12", "calls": 38, "accepts": 0, "relay_rows": 20, "woken_by": {"kind": "model", "model": "gemma-4-26b-a4b-it-musica:free"}, "backed_off": true}
