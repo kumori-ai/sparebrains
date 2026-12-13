@@ -59,10 +59,28 @@ FILES = ("fixer.py", "subgoals.py", "proof_text.py")
 
 
 SPEED_DIR = ROOT / "ledger" / "speed"
+
+
+def lane_call(lane):
+    """A pin is 'backend' or 'backend@effort': (the kumori backend to call, the reasoning effort to send or None).
+    The whole pin is the series name in every row, key and report, so a changed setting never mixes into an old series."""
+    backend, _, effort = lane.partition("@")
+    return backend, effort or None
+
+
+def lane_config(config, lane):
+    """The request config a row records: the shared one plus the pin's own reasoning effort, when it has one."""
+    effort = lane_call(lane)[1]
+    return {**config, "reasoning_effort": effort} if effort else dict(config)
+
+
 # Pinned (task #191): a new lane starts a new series. openrouter-minimax-m3-1-flash (2026-10-22) answers "HTTP 404:
 # unknown backend" since; re-pinned 2026-10-24 to the live, active lane with the most answers and fewest errors among
 # the strong ones: 353/584 cold accepts (60.4%) and 37 errors in the 14 days to 2026-10-24 (DECISIONS.md).
-RESOLVE_LANE = "agnes-agnes-2-5-flash"
+# 2026-12-13: same lane, thinking pinned off ("@none", a new series; DECISIONS.md). The provider's default moved under
+# the old pin: with no setting the model spent all 4,000 tokens thinking and wrote nothing on 868 of 909 calls in the
+# week of 2026-12-07 (12 answers), where it answered about 58% through 2026-11-23.
+RESOLVE_LANE = "agnes-agnes-2-5-flash@none"
 RESOLVE_PER_WEEK = (3, 3)        # problems a week: first solved that week, still open at its end
 # The size series (2026-10-24, non-negotiable 6; DECISIONS.md): solved targets re-run by one model family at three
 # sizes, dated snapshots, with this week's chain. A pilot: 45 problems frozen once, per rung, weights kept.
@@ -733,7 +751,8 @@ def resolve_main(args, run_id, chain, names_ix, lean):
 
     def ask_for(lane):
         def ask(prompt):
-            text, backend, inference = llm_chat(lane, [{"role": "user", "content": prompt}],
+            text, backend, inference = llm_chat(lane_call(lane)[0], [{"role": "user", "content": prompt}],
+                                                reasoning_effort=lane_call(lane)[1],
                                                 max_tokens=config["max_tokens"], temperature=config["temperature"],
                                                 system=attempt.SYSTEM, app_name="sparebrains", timeout=(10, 180),
                                                 timeout_s=config["timeout_s"], include_metadata=True,
@@ -747,8 +766,8 @@ def resolve_main(args, run_id, chain, names_ix, lean):
 
     def write(r):
         row = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "run_id": run_id, "run_week": run_week,
-               "chain": chain, "tools_hash": tools_hash, "lean_env": lean_env, "git_rev": rev, "request_config": config,
-               "half": "report", "size_b": sizes.get(r["lane"]), **r}
+               "chain": chain, "tools_hash": tools_hash, "lean_env": lean_env, "git_rev": rev,
+               "request_config": lane_config(config, r["lane"]), "half": "report", "size_b": sizes.get(r["lane"]), **r}
         row.update(row_ids(f"{run_id}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}-{k}", row, seq[0]))
         seq[0] += 1
         with out.open("a") as fh:

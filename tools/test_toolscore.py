@@ -429,7 +429,16 @@ class RepinAndTokens(unittest.TestCase):
     (kumori ef6b11b, #562) recorded beside chars."""
 
     def test_the_weekly_lane_is_the_repinned_one(self):
-        self.assertEqual(toolscore.RESOLVE_LANE, "agnes-agnes-2-5-flash")
+        self.assertEqual(toolscore.RESOLVE_LANE, "agnes-agnes-2-5-flash@none")
+
+    def test_a_pin_names_its_backend_and_its_thinking_setting(self):
+        # 2026-12-13: the provider's default thinking drifted under the series, so the pin fixes it; the suffix makes
+        # it a new series in every key and report, and only the part before it is sent to kumori as the backend
+        self.assertEqual(toolscore.lane_call("agnes-agnes-2-5-flash@none"), ("agnes-agnes-2-5-flash", "none"))
+        self.assertEqual(toolscore.lane_call("mistral-ministral-8b-2512"), ("mistral-ministral-8b-2512", None))
+        self.assertEqual(toolscore.lane_config({"max_tokens": 4000}, "agnes-agnes-2-5-flash@none"),
+                         {"max_tokens": 4000, "reasoning_effort": "none"})
+        self.assertEqual(toolscore.lane_config({"max_tokens": 4000}, "mistral-ministral-8b-2512"), {"max_tokens": 4000})
 
     def test_tokens_are_kept_per_try_and_summed_per_arm(self):
         def ask(prompt):

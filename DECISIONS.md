@@ -3,6 +3,32 @@
 Dated, with receipts. Re-open one only with new evidence; otherwise it stands.
 Everything NOT here is open and lives in `PLAN.md` §6.
 
+## 2026-12-13
+
+- **The weekly re-solve series keeps its lane and pins thinking off: a new series, `agnes-agnes-2-5-flash@none`.**
+  The old series (`agnes-agnes-2-5-flash`, provider default thinking) ends with its rows as measured.
+  - Why: the provider's default moved under the pin. Same prompt, same 4,000-token budget, no code change on either
+    side: the lane answered about 58% of this job's calls through the week of 2026-11-23, 138 of 374 the week of
+    11-30, and 12 of 909 the week of 12-07, with 868 cut after spending all 4,000 tokens on thinking (kumori's usage
+    table, read 2026-12-13). A bigger budget is not shown to help: the relay's 16,000-token calls to the same lane
+    were cut on 11 of 12 recent tries.
+  - The control: Agnes 2.5 Flash has an on/off switch only (`chat_template_kwargs.enable_thinking`,
+    AgnesAI-Labs/AgnesAI-Models#130). kumori sends it off for an explicit `reasoning_effort: "none"` on this model
+    since kumori fa0bcfb5 (2026-12-13); every other effort and model goes out unchanged.
+  - Measured 2026-12-13, this job's own prompt at 4,000 tokens, temperature 0.2: through kumori's adapter, off
+    answered 3 of 3 and default 0 of 3 (all 4,000 tokens thinking, no text). Through the deployed router with this
+    repo's client, 6 of 6 admitted calls came back with `effective_reasoning_effort: none`, no thinking tokens, and
+    an extractable proof (one ran to the 4,000 limit). **Not measured yet: whether Lean accepts those proofs.** The
+    first run of the new series is that measurement.
+  - How it is kept apart: a pin is `backend` or `backend@effort` (`toolscore.lane_call`). The whole pin is the lane
+    name in every row, key and report, so the two series never share a line; `request_config` records
+    `reasoning_effort`, and each row's `inference` carries what the router says it actually sent.
+  - Rejected: re-pinning to another lane (changes the model as well as the setting) and pausing (no series at all,
+    when the same model still answers with the switch off). Read before building by Codex
+    (20261213T165000073964Z: same lane, new series, `none` only).
+  - Re-check: if the first week's accepts on the previously solved problems are near zero, the series measures
+    nothing useful and is paused or re-pinned under the 2026-10-24 rule.
+
 ## 2026-12-07
 
 - **Claude Haiku 5.5 passes 11 of the 14 open minif2f/test problems the free pool could not; the local 8B prover
