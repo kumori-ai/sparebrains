@@ -390,6 +390,20 @@ class EmptyLaneTests(unittest.TestCase):
         finally:
             attempt.RUNNING_DRY.discard("dry-lane")
 
+    def test_a_dry_thinking_model_gets_twice_the_room_and_the_long_bound(self):
+        import attempt
+        dry = {"backend": "dry-lane", "capability": {"is_reasoning_model": True}}
+        attempt.RUNNING_DRY.add("dry-lane")
+        attempt.RUNNING_DRY.add("dry-chat")
+        try:
+            self.assertEqual(attempt.lane_max_tokens(dry, 4000), relay.DRY_MAX_TOKENS)
+            self.assertEqual(relay.DRY_MAX_TOKENS, 2 * relay.MAX_TOKENS)
+            self.assertEqual(attempt.lane_max_tokens(dict(dry, backend="ok-lane"), 4000), relay.MAX_TOKENS)
+            self.assertEqual(attempt.lane_max_tokens({"backend": "dry-chat", "capability": {}}, 4000), 4000)
+            self.assertEqual(attempt.ladder_call_s(dry), relay.LONG_CALL_S)
+        finally:
+            attempt.RUNNING_DRY.difference_update({"dry-lane", "dry-chat"})
+
 
 class LayoutTests(unittest.TestCase):
     def test_the_first_line_shallower_than_the_rest_is_aligned(self):

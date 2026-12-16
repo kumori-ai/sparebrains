@@ -3,6 +3,29 @@
 Dated, with receipts. Re-open one only with new evidence; otherwise it stands.
 Everything NOT here is open and lives in `PLAN.md` §6.
 
+## 2026-12-16
+
+- **A thinking lane that keeps coming back empty gets 32,000 output tokens, as well as the low-effort ask.**
+  - Why: `openrouter-muse-ember-1-1` re-proved 299 of 466 ladder calls on 2026-12-11 and first-solved two problems,
+    then came back empty on 7 of its 16 relay calls on the open problems, the last 6 in a row, which benched it from
+    the relay for 3 days. Every empty one spent the whole 16,000 on thinking.
+  - Measured 2026-12-16 through the deployed router with this repo's client, the relay's own prompt and settings on
+    `imo_1984_p6` and `amc12a_2021_p25`: at 16,000 tokens 0 of 3 returned text (medium twice, low once; the low call
+    used the same ~16,000 thinking tokens, so the low ask alone did not shorten it). At 32,000, 7 of 7 returned a
+    fenced Lean proof (medium 4, low 3; 12,000-28,500 thinking tokens, 66-137 s; one reached the limit with its proof
+    written). **Not measured: whether Lean accepts any of them**, and no lane but this one was tried.
+  - What changed: `relay.DRY_MAX_TOKENS` (twice `MAX_TOKENS`) for a reasoning lane in `RUNNING_DRY`
+    (`attempt.lane_max_tokens`), and its cold tries ask the 240 s bound (`attempt.ladder_call_s`), since answers took
+    up to 137 s. The 2026-10-07 read ("a bigger budget does not stop a model that thinks until it runs out") stands
+    for the lanes it measured; this lane stops between 12,000 and 28,500.
+  - Reach, read from the ledger the same day: 11 reasoning lanes are dry now, so all 11 get the larger budget on
+    their next job. A lane whose provider cannot fit it is halved back by the existing `never_fits` handling. A
+    cell closed by a reasoning cut at 16,000 reopens at the new budget (`ladder.cut_closed`, by design): up to 571 cells across 7 of those lanes, beside 2,755 already owed.
+  - Residual: a lane that answers again at 32,000 stops counting as dry and goes back to 16,000 until it runs dry
+    again. Left as is, so each lane keeps being measured at the normal budget.
+  - Re-check: the first relay run after muse-ember's bench lifts (2026-12-17 about 06:12 UTC). If the dry lanes'
+    rows at 32,000 are still mostly empty or timed out a week on, take this back out.
+
 ## 2026-12-13
 
 - **The weekly re-solve series keeps its lane and pins thinking off: a new series, `agnes-agnes-2-5-flash@none`.**

@@ -111,7 +111,11 @@ def lane_effort(lane):
 def lane_max_tokens(lane, default):
     """A thinking model gets relay.MAX_TOKENS in every mode (DECISIONS.md 2026-10-07): at the ladder's
     4,000 apodex-1-1-mini ran out of thought before writing a word on 120 calls in one day."""
-    return max(default, relay.MAX_TOKENS) if (lane.get("capability") or {}).get("is_reasoning_model") else default
+    if not (lane.get("capability") or {}).get("is_reasoning_model"):
+        return default
+    # A dry lane gets twice the room as well as the low ask (2026-12-16): muse-ember-1-1 thought to the 16,000 limit
+    # at low and at medium alike, and answered every call at 32,000.
+    return max(default, relay.DRY_MAX_TOKENS if lane.get("backend") in RUNNING_DRY else relay.MAX_TOKENS)
 
 
 LADDER_CALL_S = 120                 # a cold try's long_call bound: twice the old 60 s ceiling, half the relay's 240
@@ -123,7 +127,8 @@ RUNNING_SLOW = set()                # lanes whose recent cold tries mostly timed
 
 
 def ladder_call_s(lane):
-    return relay.LONG_CALL_S if lane.get("backend") in RUNNING_SLOW else LADDER_CALL_S
+    # a dry lane's doubled budget took up to 137 s to answer (2026-12-16), past the cold bound
+    return relay.LONG_CALL_S if lane.get("backend") in RUNNING_SLOW | RUNNING_DRY else LADDER_CALL_S
 
 
 def runner_memory(meminfo="/proc/meminfo"):
@@ -406,7 +411,8 @@ def main():
                    for l in f.read_text().splitlines() if l.strip()]
     RUNNING_DRY.update(l["backend"] for l in known + unknown if relay.running_dry(ledger_rows, l["backend"]))
     for b in sorted(RUNNING_DRY):
-        print(f"  {b}: most recent calls came back empty; asked for low reasoning effort")
+        print(f"  {b}: most recent calls came back empty; asked for low reasoning effort, "
+              f"given {relay.DRY_MAX_TOKENS:,} tokens if it thinks")
     RUNNING_SLOW.update(l["backend"] for l in known + unknown if relay.running_slow(ledger_rows, l["backend"]))
     for b in sorted(RUNNING_SLOW):
         print(f"  {b}: most recent cold tries timed out; asked for {relay.LONG_CALL_S} s")

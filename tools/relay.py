@@ -18,6 +18,10 @@ RELAY_TRIES = 3                    # per (target, lane), like the ladder's three
 # Reasoning lanes think before they answer. At the ladder's 4,000 the router logged "ran out of tokens
 # mid-thought (4000 max)" for 4 of the first relay run's 5 calls (37521229581, 2026-10-06).
 MAX_TOKENS = 16_000
+# A lane running dry gets twice that (2026-12-16). openrouter-muse-ember-1-1 on the relay prompts of imo_1984_p6 and
+# amc12a_2021_p25: 0 of 3 live calls returned text at 16,000 (medium x2, low x1, each ~16,000 thinking tokens), 7 of 7
+# at 32,000 (medium x4, low x3; 12,000-28,500 thinking tokens, 66-137 s).
+DRY_MAX_TOKENS = 2 * MAX_TOKENS
 REASONING_EFFORT = "medium"        # kumori's opt-in reasoning_effort (OpenRouter reasoning.effort, Groq GPT-OSS)
 LONG_CALL_S = 240                  # kumori's opt-in pinned long call (api_v1_llm_bp._pinned_timeouts)
 LEMMA_CALL_S = 90                  # one small lemma needs no 240 s: Laguna and OpenRouter's free lane hung to the limit (2026-10-09)
