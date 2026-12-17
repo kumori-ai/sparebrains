@@ -1,0 +1,1 @@
+{"run_id": "50141131945", "run_attempt": "1", "ts": "2026-12-17T19:43:58+00:00", "problem": "minif2f/test/imoshortlist_2007_algebra_p6", "calls": 39, "accepts": 0, "relay_rows": 23, "woken_by": {"kind": "daily"}, "backed_off": true}
