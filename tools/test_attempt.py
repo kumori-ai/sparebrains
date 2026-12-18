@@ -72,12 +72,12 @@ class RetryPacingTests(unittest.TestCase):
         target_dir = MagicMock()
         target_dir.__truediv__.return_value.read_text.return_value = 'theorem demo : True := by sorry'
         env = dict(vars(attempt), target_set='test', tdir=target_dir, lock=threading.Lock(),
-                   provider_lock=defaultdict(threading.Lock), bench={'streak': {}, 'told': {}, 'gone': set()},
+                   provider_lock=defaultdict(threading.Lock), bench={'streak': {}, 'told': {}, 'gone': set(), 'timeouts': {}},
                    per_target=defaultdict(lambda: defaultdict(int)), per_lane=defaultdict(lambda: defaultdict(int)),
                    base_row=Mock(return_value={}), record=Mock(), memory={}, solved={}, names=[],
                    planned_per_target=1, previous_id=Mock(return_value=None),
                    benched=Mock(return_value=False), llm_chat=Mock(),
-                   args=SimpleNamespace(max_tokens=256, call_timeout=60, max_calls=99, stop_on_accept=False),
+                   args=SimpleNamespace(max_tokens=256, call_timeout=60, max_calls=99, stop_on_accept=False, ladder=True),
                    state={'calls': 0, 'errors': 0, 'accepts': 0, 'waits': 0}, exhausted={}, too_big={}, cut_cells=set(), fit_cap={}, skip=Mock(),
                    order=[{'backend': 'test-lane', 'provider': 'test'}, {'backend': 'test-sibling', 'provider': 'test'},
                           {'backend': 'other-lane', 'provider': 'other'}],
@@ -167,6 +167,30 @@ class RetryPacingTests(unittest.TestCase):
 class DeadLaneTests(RetryPacingTests):
     """2026-09-20, run 35481806786: one lane's upstream died, the router demoted it, and the job
     asked it 1,702 more times. The three-error rule then closed 250 cells it was never asked about."""
+
+    def test_full_timeout_streak_spans_jobs_and_recovers(self):
+        env, lane = self.runner()
+        b = lane['backend']
+        now = attempt.datetime.now(attempt.timezone.utc)
+        row = dict(backend=b, mode='ladder-x3', ts=now.isoformat(), verdict='error',
+                   reason='HTTP 503 [upstream_timeout]', request_config={'router_timeout_s': 240})
+        rows = [row, row, dict(row, mode='relay', verdict='reject')]
+        self.assertEqual(attempt.relay.ladder_timeouts(rows, b, now), (2, 0))
+        self.assertEqual(attempt.relay.ladder_timeouts(rows + [row], b, now), (3, 7200))
+        from datetime import timedelta
+        self.assertEqual(attempt.relay.ladder_timeouts(rows + [row], b, now + timedelta(hours=2)), (3, 0))
+        for reset in [dict(row, verdict='reject'), dict(row, request_config={'router_timeout_s': 120})]:
+            self.assertEqual(attempt.relay.ladder_timeouts(rows + [reset], b, now), (0, 0))
+        env['bench']['timeouts'] = {b: 2}
+        env['llm_chat'].side_effect = attempt.KumoriAPIError(row['reason'], status_code=503)
+        with patch.dict(env, ladder_call_s=lambda lane: 240), patch.object(attempt.time, 'monotonic', return_value=1000):
+            env['run_one']('demo', lane, 1)
+        self.assertEqual(env['bench']['told'][b], 8200)
+        env['llm_chat'].side_effect = None
+        env['llm_chat'].return_value = ('answer', b, {})
+        with self.assertRaisesRegex(RuntimeError, 'verifier boundary'):
+            env['run_one']('demo', lane, 1)
+        self.assertNotIn(b, env['bench']['timeouts'])
 
     def test_router_404_drops_the_lane_for_the_job_and_is_not_held_against_the_cell(self):
         env, lane = self.runner()

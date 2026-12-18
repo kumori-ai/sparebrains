@@ -64,6 +64,7 @@ EMPTY = re.compile(r"HTTP 502 : unknown|\[(reasoning_truncated|empty_answer)\]")
 TIMED_OUT = re.compile(r"HTTP 504|\[(upstream_timeout|deadline_exceeded)\]")
 DRY_LAST, DRY_SHARE = 10, 0.6                # last 10 calls at least 60% empty: ask for less thinking
 SLOW_LAST, SLOW_SHARE = 10, 0.5              # last 10 cold calls at least half timed out: ask the long bound (#658)
+LADDER_TIMEOUT_LIMIT, LADDER_REST_S = 3, 2 * 3600
 BENCH_LAST, BENCH_DAYS = 6, 3                # last 6 relay calls all empty or timed out: out of the relay for 3 days
 FAIL_LAST, FAIL_MIN, FAIL_HOURS = 12, 8, 24    # 8+ of a lane's last 12 relay calls in 24 h were errors: it sits out
                                               # the job (2026-10-09: openrouter lanes failed 9-11 of 12, often after
@@ -97,6 +98,21 @@ def running_dry(rows, backend):
 
 def is_timed_out(r):
     return r.get("verdict") == "error" and bool(TIMED_OUT.search(r.get("reason") or ""))
+
+
+def ladder_timeouts(rows, backend, now):
+    """Carry consecutive full-budget ladder timeouts across jobs. After rest, allow one probe."""
+    from datetime import datetime
+    last = [r for r in _calls(rows, backend) if (r.get("mode") or "").startswith("ladder-x")]
+    count = 0
+    for row in reversed(last[-LADDER_TIMEOUT_LIMIT:]):
+        if (row.get("request_config") or {}).get("router_timeout_s") != LONG_CALL_S or not is_timed_out(row):
+            break
+        count += 1
+    if count < LADDER_TIMEOUT_LIMIT:
+        return count, 0
+    latest = datetime.fromisoformat(last[-1]["ts"].replace("Z", "+00:00"))
+    return count, max(0, LADDER_REST_S - (now - latest).total_seconds())
 
 
 def running_slow(rows, backend):

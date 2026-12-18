@@ -547,6 +547,7 @@ def main():
     provider_lock = defaultdict(threading.Lock)          # never two workers on one provider at once
     bench = {"t": 0.0, "state": {}, "told": {}, "streak": {}, "gone": set()}   # told: backend → monotonic time the router said to come back
                                                          # gone: lanes the router 404s, not asked again this job
+    bench["timeouts"] = {}
     exhausted = {}                                       # provider → why it is parked for the rest of the run
     too_big = {}                                         # backend → shortest prompt (chars) the router said never fits
     cut_cells = set()                                    # (set, target, backend) a reasoning cut closed this job
@@ -674,6 +675,7 @@ def main():
                     upstream_answer = time.monotonic() - t_up    # the call that answered, alone (#597: the edge-cut tell)
                     with lock:
                         bench["streak"].pop(lane["backend"], None)
+                        bench["timeouts"].pop(lane["backend"], None)
                         bench["told"].pop(lane["backend"], None)
                     err = None
                     break
@@ -762,7 +764,16 @@ def main():
                     else:
                         count = bench["streak"].get(lane["backend"], 0) + 1
                         bench["streak"][lane["backend"]] = count
-                        if count >= ERROR_STREAK_TO_PARK:
+                        b = lane["backend"]
+                        if (args.ladder and not relay_ctx and long_or_not["timeout_s"] == relay.LONG_CALL_S
+                                and relay.TIMED_OUT.search(err)):
+                            bench["timeouts"][b] = bench["timeouts"].get(b, 0) + 1
+                        else:
+                            bench["timeouts"].pop(b, None)
+                        if b in bench["timeouts"] and bench["timeouts"][b] >= relay.LADDER_TIMEOUT_LIMIT:
+                            bench["told"][b] = time.monotonic() + relay.LADDER_REST_S
+                            print(f"{b}: repeated full-budget timeouts; resting {relay.LADDER_REST_S}s", flush=True)
+                        elif count >= ERROR_STREAK_TO_PARK:
                             wait = bench_delay(60, count - ERROR_STREAK_TO_PARK + 1)
                             bench["told"][lane["backend"]] = time.monotonic() + wait
                             print(f"{lane['backend']}: {count} failures in a row; parked for {wait:.0f}s", flush=True)
@@ -1149,6 +1160,13 @@ def main():
     remaining = 0
     if args.ladder:                                      # 24/7: owed cells across every set, in rung order
         hist = owed_history()
+        for lane in order:
+            b = lane["backend"]
+            count, wait = relay.ladder_timeouts(ledger_rows, b, datetime.now(timezone.utc))
+            bench["timeouts"][b] = count
+            if wait:
+                bench["told"][b] = time.monotonic() + wait
+                print(f"{b}: full-budget timeout rest, {wait:.0f}s left")
         work = build_ladder_queue(sets, order, args.attempts, hist, budget_of=lambda l: lane_max_tokens(l, args.max_tokens))
         # A lane that keeps running dry on a rung is skipped there and kept everywhere else (DECISIONS.md 2026-10-08)
         now_iso = datetime.now(timezone.utc).isoformat()
