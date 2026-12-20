@@ -1,0 +1,1 @@
+{"run_id": "50550744789", "run_attempt": "1", "ts": "2026-12-19T22:59:36+00:00", "problem": "minif2f/test/amc12b_2021_p13", "calls": 45, "accepts": 0, "relay_rows": 29, "woken_by": {"kind": "daily"}, "backed_off": true}
