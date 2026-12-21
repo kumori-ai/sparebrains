@@ -1,0 +1,4 @@
+{"week": "2026-12-14", "target_set": "minif2f/test", "target": "imo_1992_p1", "kind": "solved_then", "statement_sha": "7d6627904c351c80d64fa9a03df435b676f634d0ef4d7f11b2f2c7ca4b73037c"}
+{"week": "2026-12-14", "target_set": "minif2f/test", "target": "amc12b_2021_p13", "kind": "open_then", "statement_sha": "03d22a9f26e24e59da75093d19d41962cec481db2c7670155c52c9f3cd8a3cc0"}
+{"week": "2026-12-14", "target_set": "minif2f/test", "target": "amc12a_2021_p25", "kind": "open_then", "statement_sha": "77cd78abdef973e12e75b76a1da500d02de85612fabb17d04df0c2715c0a7dd6"}
+{"week": "2026-12-14", "target_set": "minif2f/test", "target": "amc12a_2020_p25", "kind": "open_then", "statement_sha": "76000a06a080dd714ea6736ec12eb3e6fbcc4db8c57eafaee6ebbe7a5c96a359"}
