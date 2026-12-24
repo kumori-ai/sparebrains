@@ -137,11 +137,20 @@ class DrevalpyStage1Tests(unittest.TestCase):
         self.assertEqual(list(triggers.keys()), ["workflow_dispatch"])
         self.assertEqual(doc.get("permissions"), {"contents": "read"})
         job = doc["jobs"]["stage1"]
+        self.assertEqual(job["runs-on"], "ubuntu-24.04", "pin exact Ubuntu LTS rather than floating ubuntu-latest")
         self.assertLessEqual(job["timeout-minutes"], 120)
         self.assertGreater(job["timeout-minutes"] * 60, s1.MAX_INNER_SUBPROCESS_S + 1200,
                            "outer workflow timeout must exceed sum of inner child timeouts + 20m download headroom (Claude f13)")
         checkout = next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout@"))
         self.assertIs(checkout["with"]["persist-credentials"], False)
+        setup_idx, setup_py = next(
+            ((i, s) for i, s in enumerate(job["steps"]) if str(s.get("uses", "")).startswith("actions/setup-python@")),
+            (-1, None),
+        )
+        self.assertIsNotNone(setup_py, "ubuntu-latest defaults to Python 3.14; drevalpy 1.7.0 requires >=3.11,<3.14")
+        self.assertIn(str(setup_py["with"]["python-version"]), ("3.11", "3.12", "3.13"))
+        venv_idx = next(i for i, s in enumerate(job["steps"]) if "python3 -m venv" in str(s.get("run", "")))
+        self.assertLess(setup_idx, venv_idx, "setup-python must run before python3 -m venv (Codex 20261224T202204011866Z f1)")
 
     def test_atomic_receipt_writer_persists_partial_state_on_crash(self):
         with tempfile.TemporaryDirectory() as td:
