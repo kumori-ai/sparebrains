@@ -9,6 +9,20 @@ import drevalpy_stage1 as s1
 
 
 class DrevalpyStage1Tests(unittest.TestCase):
+    def test_budget_and_child_timeline(self):
+        import sys
+        self.assertEqual(s1.TABULAR_FOLD0_TIMEOUT_S, 900)
+        with tempfile.TemporaryDirectory() as td:
+            result = s1.run_monitored([sys.executable, "-u", "-c",
+                                       "print('Running Example'); print('### FOLD 1/10 ###'); exit(1)"], Path(td))
+        self.assertEqual(result["rc"], 1)
+        self.assertEqual([e["event"] for e in result["timeline"]], ["Running Example", "### FOLD 1/10 ###"])
+        with tempfile.TemporaryDirectory() as td:
+            result = s1.run_monitored([sys.executable, "-u", "-c",
+                                       "import time; print('[phase] run'); time.sleep(30)"], Path(td), timeout_s=1)
+        self.assertTrue(result["timed_out"])
+        self.assertEqual(result["timeline"][-1]["event"], "[phase] run")
+
     def test_verify_pinned_file_accepts_exact_and_rejects_tampered_bytes(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "demo.zip"

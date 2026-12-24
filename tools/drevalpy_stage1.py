@@ -82,8 +82,8 @@ PINNED_ZENODO_FILES = {
 }
 
 TOY_TIMEOUT_S = 300
-NAIVE_TIMEOUT_S = 600
-TABULAR_FOLD0_TIMEOUT_S = 600
+NAIVE_TIMEOUT_S = 1200
+TABULAR_FOLD0_TIMEOUT_S = 900
 TABULAR_CANDIDATES = ("RandomForest", "SingleDrugElasticNet", "ElasticNet")
 MAX_INNER_SUBPROCESS_S = (
     2 * TOY_TIMEOUT_S + 2 * NAIVE_TIMEOUT_S + len(TABULAR_CANDIDATES) * TABULAR_FOLD0_TIMEOUT_S
@@ -315,7 +315,7 @@ def compute_gate_1_summary(
     for m, d in sorted(tabular_fold0.items()):
         f0 = d.get("fold0_metrics") or {}
         has_all_metrics = bool(f0) and all(k in f0 for k in required_metrics)
-        if d.get("rc") == 0 and not d.get("timed_out") and (d.get("wall_s") or 1e9) <= 900 and has_all_metrics:
+        if d.get("rc") == 0 and not d.get("timed_out") and (d.get("wall_s") or 1e9) <= TABULAR_FOLD0_TIMEOUT_S and has_all_metrics:
             qualified_tabular.append(m)
 
     return {
@@ -383,7 +383,23 @@ def run_monitored(cmd: list[str], cwd: Path, env: dict[str, str] | None = None, 
         psutil = None
 
     t0 = time.monotonic()
-    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, errors="replace", start_new_session=os.name == "posix")
+    timeline = []
+    out = ""
+
+    def drain():
+        nonlocal out
+        with proc.stdout:
+            for line in proc.stdout:
+                out = (out + line)[-4000:]
+                event = line.strip()
+                if event.startswith(("[phase]", "Running ", "Loading ", "Training model")) or (
+                        event.startswith("#") and " FOLD " in event):
+                    timeline.append({"s": round(time.monotonic() - t0, 3), "event": event[:160]})
+
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
     peak_rss = 0
     stop_evt = threading.Event()
 
@@ -409,10 +425,16 @@ def run_monitored(cmd: list[str], cwd: Path, env: dict[str, str] | None = None, 
     th.start()
     timed_out = False
     try:
-        out, _ = proc.communicate(timeout=timeout_s)
+        proc.wait(timeout=timeout_s)
     except subprocess.TimeoutExpired:
         timed_out = True
-        if psutil is not None:
+        if os.name == "posix":
+            import signal
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        elif psutil is not None:
             try:
                 p = psutil.Process(proc.pid)
                 for c in p.children(recursive=True):
@@ -422,14 +444,18 @@ def run_monitored(cmd: list[str], cwd: Path, env: dict[str, str] | None = None, 
                 proc.kill()
         else:
             proc.kill()
-        out, _ = proc.communicate()
+        proc.wait()
     finally:
         stop_evt.set()
         th.join(timeout=2)
+        reader.join(timeout=5)
+        if reader.is_alive():
+            raise RuntimeError("child output pipe still held open after exit")
 
     return {
         "rc": proc.returncode,
         "timed_out": timed_out,
+        "timeline": timeline,
         "wall_s": round(time.monotonic() - t0, 2),
         "peak_rss_mb": round(peak_rss / (1024 * 1024), 1) if peak_rss else None,
         "output_tail": (out or "")[-4000:],
@@ -500,7 +526,9 @@ if cfg.get("offline"):
         raise AssertionError("socket network blocker canary did not fire")
     except RuntimeError as exc:
         assert "Offline pinned run attempted network" in str(exc)
+        print("[phase] offline canary passed")
 
+print("[phase] imports")
 import drevalpy
 from drevalpy.cli.main import app
 from drevalpy.cli._helpers import normalize_list_argv
@@ -508,6 +536,7 @@ from drevalpy.visualization.utils import parse_results, prep_results, write_resu
 
 assert drevalpy.__version__ == cfg["expected_version"], f"got {drevalpy.__version__}"
 
+print("[phase] splits")
 if cfg.get("splits_src"):
     dst = Path(cfg["result_path"]) / cfg["run_id"] / cfg["dataset_name"] / cfg["test_mode"] / "splits"
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -527,14 +556,17 @@ if cfg.get("n_cv_splits"):
     argv += ["--n_cv_splits", str(cfg["n_cv_splits"])]
 
 try:
+    print("[phase] run")
     app(normalize_list_argv(argv), standalone_mode=False)
 except SystemExit as e:
     if e.code not in (0, None):
         raise
 
+print("[phase] evaluate")
 run_out_dir = Path(cfg["result_path"]) / cfg["run_id"]
 ev, ev_drug, ev_cl, tvp = parse_results(path_to_results=str(run_out_dir), dataset=cfg["dataset_name"])
 ev, ev_drug, ev_cl, tvp = prep_results(ev, ev_drug, ev_cl, tvp, Path(cfg["path_data"]).resolve())
+print("[phase] write")
 write_results(path_out=f"{run_out_dir}/", eval_results=ev, eval_results_per_drug=ev_drug, eval_results_per_cl=ev_cl, t_vs_p=tvp)
 '''
 
@@ -636,6 +668,11 @@ def execute_tuf_payload(work_dir: Path, out_json: Path) -> None:
             cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
             print(f"[stage1] starting child run {name} (timeout={timeout_s}s)...", flush=True)
             res = run_monitored([sys.executable, "-u", str(child_script), str(cfg_path)], cwd=work_dir, timeout_s=timeout_s)
+            receipt.setdefault("children", {})[name] = {
+                k: res[k] for k in ("rc", "timed_out", "wall_s", "peak_rss_mb", "timeline")
+            }
+            write_receipt_atomic(out_json, receipt)
+            print(f"[stage1] {name}: {res['wall_s']}s rc={res['rc']} last={res['timeline'][-1:]}", flush=True)
             eval_csv = Path(cfg["result_path"]) / cfg["run_id"] / "evaluation_results.csv"
             if res["rc"] == 0 and eval_csv.is_file():
                 res["summary"] = summarize_eval_rows(parse_eval_csv(eval_csv), test_mode=cfg["test_mode"])
@@ -721,7 +758,8 @@ def execute_tuf_payload(work_dir: Path, out_json: Path) -> None:
         expected_n_splits = len(all_split_trains)
         receipt["ctrpv2_lco_naive_full"] = {
             "offline_socket_canary_verified": (
-                ctrp_naive["ctrp_naive_run1"]["rc"] == 0 and ctrp_naive["ctrp_naive_run2"]["rc"] == 0
+                all(any(e["event"] == "[phase] offline canary passed" for e in run["timeline"])
+                    for run in ctrp_naive.values())
             ),
             "run1_rc": ctrp_naive["ctrp_naive_run1"]["rc"],
             "run1_wall_s": ctrp_naive["ctrp_naive_run1"]["wall_s"],
@@ -851,7 +889,7 @@ finally:
             inputs=[("mac", str(stage_p), "code")],
             keep=["stage1_receipt.json"],
             offload=str(offload_dir),
-            timeout=6600,
+            timeout=7200,
             gpu="off",
             store="sparebrains_drevalpy_stage1",
             input_bytes=200_000,

@@ -18,7 +18,7 @@ concurrency:
 jobs:
   stage1:
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,6 +53,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" freeze > "$RUNNER_TEMP/pip-freeze.txt"
 
       - name: stage 1 reproduction and fold-0 timing smoke
+        timeout-minutes: 105
         run: |
           rc=0
           "$RUNNER_TEMP/venv/bin/python" -u tools/drevalpy_stage1.py \

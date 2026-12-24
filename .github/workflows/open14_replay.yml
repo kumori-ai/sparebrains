@@ -1,0 +1,22 @@
+name: open14 diagnostic replay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/lean-build
+      - run: bash tools/judge_sandbox.sh
+      - run: python3 -u tools/prover_pilot.py replay --exp open14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: open14-replay-${{ github.run_id }}
+          path: open14-replay.jsonl
+          if-no-files-found: error

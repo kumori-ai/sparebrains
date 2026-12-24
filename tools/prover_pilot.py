@@ -31,7 +31,7 @@ the unbiased pass@k (k = 1, 8, 32) over the 14; tokens and seconds beside them. 
 base rate: a 32B solve the 8B lacks is reported as exactly that. Every accept is re-judged by check.yml's rejudge
 input before it counts.
 """
-import argparse, gzip, hashlib, json, sys, time
+import argparse, gzip, hashlib, json, re, sys, time
 from math import comb
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -40,7 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from ladder import rung_of
-from proof_text import PROOF_SEP
+from proof_text import PROOF_SEP, extract_proof
 
 DIR = ROOT / "ledger" / "experiments" / "prover-4b-pilot"
 MANIFEST, ROWS = DIR / "manifest.json", DIR / "judged.jsonl"
@@ -343,12 +343,73 @@ def read_arm(man, done):
     return out
 
 
+def recovery(text, name):
+    """One diagnostic alternative, never used for the frozen score."""
+    parts = text.split("```")
+    if len(parts) % 2 == 0 and re.match(r"lean4?\s*\n", parts[-1]):
+        block = parts[-1].partition("\n")[2]
+        if not re.search(rf"\btheorem {re.escape(name)}\b", block):
+            return None
+        kind = "tail"
+    elif not re.search(r"\btheorem\b", text):
+        block = parts[0] if parts[0].strip() else parts[1].partition("\n")[2] if len(parts) > 1 else ""
+        kind = "continuation"
+    else:
+        return None
+    body = extract_proof(f"```lean\n{block}\n```", name)
+    return (kind, body) if body else None
+
+
+def replay_saved(man, done, answers, judge_text, report, deadline=None):
+    import check
+    key = lambda r: (r["batch"], r["target_set"], r["target"], r["sample"])
+    old = {key(r): r for r in done}
+    if not old or len(old) != len(done) or len(answers) != len(old) or set(map(key, answers)) != set(old):
+        raise ValueError("empty, duplicate or unmatched replay inputs")
+    prefixes = {}
+    for p in man["problems"]:
+        pair = p["target_set"], p["target"]
+        text = (ROOT / "targets" / pair[0] / f"{pair[1]}.lean").read_text()
+        if hashlib.sha256(text.encode()).hexdigest() != p["statement_sha"]:
+            raise ValueError(f"changed statement: {pair}")
+        prefixes[pair] = text[:PROOF_SEP.search(text).end()]
+    counts = defaultdict(int)
+    for a in answers:
+        k = key(a)
+        r = old[k]
+        prefix = prefixes[k[1:3]]
+        alt = recovery(a["text"], a["target"])
+        row = dict(id=k, arm=r["arm"], original=r["raw"], result="unchanged")
+        if alt and alt[1] != r["proof_text"]:
+            kind, body = alt
+            row.update(kind=kind, body=body)
+            if re.search(r"\b(sorry|admit|native_decide|axiom|set_option|theorem|lemma|def|macro|instance|namespace|import|unsafe|run_tac|elab|syntax)\b|#", body):
+                row.update(result="excluded")
+            elif judge_text is None:
+                row.update(result="pending")
+            elif deadline is not None and time.monotonic() >= deadline:
+                row.update(result="not reached")
+            else:
+                result = judge_text(prefix + "\n" + body)
+                row.update(result="unfinished" if check.unfinished(result["reason"]) else result["verdict"],
+                           reason=result["reason"][:500], seconds=result["seconds"])
+        counts[(r["arm"], row.get("kind", "original"), row["result"])] += 1
+        print(json.dumps(row), file=report, flush=True)
+    for group, n in sorted(counts.items()):
+        print(*group, n)
+    skipped = sum(n for (_, _, status), n in counts.items() if status == "not reached")
+    if skipped:
+        raise RuntimeError(f"replay deadline: {skipped} candidates not reached")
+    return sum(n for (_, _, status), n in counts.items() if status not in ("unchanged", "excluded"))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["manifest", "build", "judge", "read", "accounted", "record-push", "info"])
+    ap.add_argument("cmd", choices=["manifest", "build", "judge", "read", "accounted", "record-push", "info", "replay"])
+    ap.add_argument("--extract-only", action="store_true")
     ap.add_argument("--exp", choices=sorted(EXPS), default="prover-4b-pilot")
     ap.add_argument("--arm", help="build: which arm's owed slots (open14: 32b or 8b)")
-    ap.add_argument("--max-minutes", type=float, default=230, help="judge: start nothing new after this")
+    ap.add_argument("--max-minutes", type=float, default=230, help="judge/replay: start nothing new after this")
     ap.add_argument("--void", help="record-push: why this batch's push failed (it never ran)")
     ap.add_argument("--dir")
     ap.add_argument("--answers")
@@ -367,6 +428,29 @@ def main(argv=None):
             print(json.dumps(manifest()["population"]))
         return 0
     man = json.loads(MANIFEST.read_text())
+    if a.cmd == "replay":
+        import os
+        import lean_tools
+        if a.exp != "open14":
+            ap.error("replay requires --exp open14")
+        deadline = time.monotonic() + 60 * a.max_minutes
+        judge_text = None
+        if not a.extract_only:
+            if os.getenv("SB_JUDGE_USER") != "sbjudge" or not os.getenv("SB_JUDGE_MEM_MB"):
+                sys.exit("replay requires the Actions judge sandbox")
+            judge_text = lean_tools.judge_text
+            for body, expected in [("trivial", "accept"), ("exact False", "reject"), ("sorry", "wellformed")]:
+                if judge_text("import Mathlib\ntheorem replay_control : True := by\n  " + body)["verdict"] != expected:
+                    sys.exit("replay judge control failed")
+        done = rows()
+        answers = []
+        for batch in sorted({r["batch"] for r in done}):
+            with gzip.open(answers_file(batch), "rt") as f:
+                answers.extend(map(json.loads, f))
+        with open(os.devnull if a.extract_only else "open14-replay.jsonl", "w" if a.extract_only else "x") as report:
+            if not replay_saved(man, done, answers, judge_text, report, deadline=deadline):
+                sys.exit("no changed candidates to check")
+        return 0
     if a.cmd == "accounted":
         why = accounted(rows(PUSHES), rows())
         print(why or "accounted: every recorded pilot batch is judged or void")

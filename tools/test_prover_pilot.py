@@ -18,6 +18,39 @@ def answer(sample, batch="b1", text=None, target=NAME):
 
 
 class Pilot(unittest.TestCase):
+    def test_replay_binds_body_to_frozen_statement_and_refuses_drift(self):
+        from io import StringIO
+        text = (pp.ROOT / "targets/minif2f/test" / f"{NAME}.lean").read_text()
+        p = {"target_set": "minif2f/test", "target": NAME, "statement_sha": pp.hashlib.sha256(text.encode()).hexdigest()}
+        a = answer(0, text=answer(0)["text"][:-3])
+        old = dict(a, raw="reject", arm="32b", proof_text=None)
+        checked = []
+
+        def judge(source):
+            checked.append(source)
+            return dict(verdict="reject", reason="timeout after 300s", seconds=300)
+
+        report = StringIO()
+        pp.replay_saved({"problems": [p]}, [old], [a], judge, report)
+        self.assertEqual(checked, [text[:pp.PROOF_SEP.search(text).end()] + "\n  trivial\n"])
+        self.assertEqual(json.loads(report.getvalue())["result"], "unfinished")
+        report = StringIO()
+        with self.assertRaisesRegex(RuntimeError, "not reached"):
+            pp.replay_saved({"problems": [p]}, [old], [a], judge, report, deadline=0)
+        self.assertEqual(json.loads(report.getvalue())["result"], "not reached")
+        p["statement_sha"] = "changed"
+        with self.assertRaisesRegex(ValueError, "changed statement"):
+            pp.replay_saved({"problems": [p]}, [old], [a], judge, report)
+        self.assertEqual(len(checked), 1)
+
+    def test_replay_only_recovers_matching_tail_or_continuation(self):
+        sketch = answer(0)["text"].replace("trivial", "sorry")
+        tail = answer(0)["text"][:-3]
+        self.assertEqual(pp.recovery(sketch + "\n" + tail, NAME), ("tail", "  trivial\n"))
+        self.assertEqual(pp.recovery("  trivial\n```", NAME), ("continuation", "  trivial\n"))
+        for bad in (sketch, tail.replace(NAME, NAME + "_other"), "", "import Mathlib"):
+            self.assertIsNone(pp.recovery(bad, NAME))
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.man = pp.manifest(out=self.tmp / "manifest.json")
