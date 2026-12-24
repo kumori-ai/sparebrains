@@ -330,6 +330,21 @@ def compute_gate_1_summary(
     }
 
 
+def gate_1_passed(receipt: dict) -> bool:
+    """Fail closed if any smoke/baseline subprocess failed or no tabular fold-0 model qualified (run 51664276181)."""
+    if receipt.get("phase") != "completed":
+        return False
+    toy = receipt.get("toy_smoke") or {}
+    if toy.get("run1_rc") != 0 or toy.get("run2_rc") != 0:
+        return False
+    g1 = receipt.get("gate_1_summary") or {}
+    return bool(
+        g1.get("naive_all_within_1pct")
+        and g1.get("cross_run_determinism_ok")
+        and g1.get("single_fold_under_15min_models")
+    )
+
+
 def download_zenodo_file(key: str, dest: Path, record_id: str | None = None) -> dict[str, str | int]:
     spec = PINNED_ZENODO_FILES[key]
     rec = str(record_id or spec["record_id"])
@@ -794,7 +809,8 @@ def launch_on_tuf(offload_dir: Path) -> dict:
     with tempfile.TemporaryDirectory() as stage:
         stage_p = Path(stage)
         shutil.copy2(Path(__file__).resolve(), stage_p / "drevalpy_stage1.py")
-        # Lightweight venv inside the job folder inheriting venv_studio's heavy scientific wheels via .pth
+        shutil.copy2(Path(__file__).resolve().parent / "sandbox" / "drevalpy-stage1-constraints.txt",
+                     stage_p / "drevalpy-stage1-constraints.txt")
         bootstrap = stage_p / "bootstrap_and_run.py"
         bootstrap.write_text(
             r'''
@@ -807,12 +823,17 @@ jvenv = store_base / f"jvenv_{root.name}"
 work = store_base / f"work_{root.name}"
 uv_cache = store_base / "uv_cache"
 out = root / "stage1_receipt.json"
+constraints = str(root / "code" / "drevalpy-stage1-constraints.txt")
 env = {**os.environ, "UV_CACHE_DIR": str(uv_cache)}
 try:
     subprocess.run([r"C:\tuf_assist\env\python311\python.exe", "-m", "venv", str(jvenv)], check=True, env=env)
     jpy = str(jvenv / "Scripts" / "python.exe")
     uv = r"C:\tuf_assist\env\venv_studio\Scripts\uv.exe"
-    subprocess.run([uv, "pip", "install", "--python", jpy, "drevalpy==1.7.0", "psutil"], check=True, env=env)
+    subprocess.run([uv, "pip", "install", "--python", jpy,
+                    "--extra-index-url", "https://download.pytorch.org/whl/cpu",
+                    "--index-strategy", "unsafe-best-match",
+                    "-c", constraints, "torch==2.15.0", "drevalpy==1.7.0", "psutil"],
+                   check=True, env=env)
     subprocess.run([jpy, "-u", str(root / "code" / "drevalpy_stage1.py"), "--run-payload",
                     "--work-dir", str(work), "--out", str(out)], check=True, env=env)
 finally:
@@ -849,7 +870,12 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.run_payload:
-        execute_tuf_payload(args.work_dir.resolve(), args.out.resolve())
+        out_p = args.out.resolve()
+        execute_tuf_payload(args.work_dir.resolve(), out_p)
+        rec = json.loads(out_p.read_text(encoding="utf-8"))
+        if not gate_1_passed(rec):
+            print(f"[stage1] Gate 1 FAILED: {json.dumps(rec.get('gate_1_summary', {}), sort_keys=True)}", file=sys.stderr)
+            return 1
         return 0
     if args.launch_tuf:
         res = launch_on_tuf(args.offload.resolve())

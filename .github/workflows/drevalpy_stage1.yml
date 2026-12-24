@@ -42,21 +42,25 @@ jobs:
           assert mem_gb >= 12.0, f"need >=12 GiB RAM, got {mem_gb:.1f} GiB"
           PY
 
-      - name: python env (CPU torch + drevalpy 1.7.0)
+      - name: python env (CPU torch 2.15.0 + locked drevalpy 1.7.0 deps)
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q --upgrade pip
-          "$RUNNER_TEMP/venv/bin/pip" install -q --index-url https://download.pytorch.org/whl/cpu "torch>=2.1"
-          "$RUNNER_TEMP/venv/bin/pip" install -q "drevalpy==1.7.0" psutil
+          "$RUNNER_TEMP/venv/bin/pip" install -q \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            -c tools/sandbox/drevalpy-stage1-constraints.txt \
+            "torch==2.15.0" "drevalpy==1.7.0" psutil
           "$RUNNER_TEMP/venv/bin/pip" freeze > "$RUNNER_TEMP/pip-freeze.txt"
 
       - name: stage 1 reproduction and fold-0 timing smoke
         run: |
+          rc=0
           "$RUNNER_TEMP/venv/bin/python" -u tools/drevalpy_stage1.py \
             --run-payload \
             --work-dir "$RUNNER_TEMP/stage1_work" \
-            --out "$RUNNER_TEMP/stage1_receipt.json"
-          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+            --out "$RUNNER_TEMP/stage1_receipt.json" || rc=$?
+          if [ -f "$RUNNER_TEMP/stage1_receipt.json" ]; then
+            "$RUNNER_TEMP/venv/bin/python" - <<'PY'
           import json, os
           from pathlib import Path
           rec = json.loads((Path(os.environ["RUNNER_TEMP"]) / "stage1_receipt.json").read_text())
@@ -65,6 +69,8 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
               fh.write("### drevalpy Stage 1 gate summary\n```json\n" + summary + "\n```\n")
           PY
+          fi
+          exit "$rc"
 
       - name: upload stage 1 receipt
         if: always()

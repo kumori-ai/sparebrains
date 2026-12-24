@@ -149,8 +149,65 @@ class DrevalpyStage1Tests(unittest.TestCase):
         )
         self.assertIsNotNone(setup_py, "ubuntu-latest defaults to Python 3.14; drevalpy 1.7.0 requires >=3.11,<3.14")
         self.assertIn(str(setup_py["with"]["python-version"]), ("3.11", "3.12", "3.13"))
-        venv_idx = next(i for i, s in enumerate(job["steps"]) if "python3 -m venv" in str(s.get("run", "")))
+        venv_step = next(s for s in job["steps"] if "python3 -m venv" in str(s.get("run", "")))
+        venv_idx = job["steps"].index(venv_step)
         self.assertLess(setup_idx, venv_idx, "setup-python must run before python3 -m venv (Codex 20261224T202204011866Z f1)")
+        venv_run = str(venv_step["run"])
+        self.assertIn("torch==2.15.0", venv_run, "torch 2.16 removed torch.jit.script, breaking torch_geometric 2.8.1")
+        self.assertIn("-c tools/sandbox/drevalpy-stage1-constraints.txt", venv_run)
+
+        import subprocess
+        for step in job["steps"]:
+            if "run" in step:
+                chk = subprocess.run(["bash", "-n"], input=str(step["run"]), text=True, capture_output=True)
+                self.assertEqual(chk.returncode, 0, f"bash -n failed on step {step.get('name')!r}: {chk.stderr}")
+
+        constraints_path = Path(__file__).resolve().parent / "sandbox" / "drevalpy-stage1-constraints.txt"
+        self.assertTrue(constraints_path.is_file())
+        pins: dict[str, set[str]] = {}
+        for line in constraints_path.read_text(encoding="utf-8").splitlines():
+            line = line.split(";", 1)[0].strip()
+            if line and not line.startswith("#") and "==" in line:
+                k, v = line.split("==", 1)
+                pins.setdefault(k.lower().replace("_", "-"), set()).add(v.strip())
+        for pkg, ver in (
+            ("drevalpy", "1.7.0"),
+            ("torch", "2.15.0"),
+            ("torch-geometric", "2.8.1"),
+            ("numpy", "2.5.4"),
+            ("scipy", "1.18.1"),
+            ("pandas", "2.3.3"),
+            ("scikit-learn", "1.9.1"),
+        ):
+            self.assertIn(ver, pins.get(pkg, set()), f"expected {pkg}=={ver} from upstream poetry.lock")
+
+    def test_gate_1_passed_fails_closed_on_crashed_receipt_or_empty_tabular(self):
+        gha_failed_rec = {
+            "phase": "completed",
+            "toy_smoke": {"run1_rc": 1, "run2_rc": 1},
+            "gate_1_summary": {
+                "naive_all_within_1pct": False,
+                "cross_run_determinism_ok": False,
+                "single_fold_under_15min_models": [],
+            },
+        }
+        self.assertFalse(s1.gate_1_passed(gha_failed_rec))
+
+        good_rec = {
+            "phase": "completed",
+            "toy_smoke": {"run1_rc": 0, "run2_rc": 0},
+            "gate_1_summary": {
+                "naive_all_within_1pct": True,
+                "cross_run_determinism_ok": True,
+                "single_fold_under_15min_models": ["ElasticNet"],
+            },
+        }
+        self.assertTrue(s1.gate_1_passed(good_rec))
+        self.assertFalse(s1.gate_1_passed({**good_rec, "toy_smoke": {"run1_rc": 0, "run2_rc": 1}}))
+        self.assertFalse(s1.gate_1_passed({
+            **good_rec,
+            "gate_1_summary": {**good_rec["gate_1_summary"], "single_fold_under_15min_models": []},
+        }))
 
     def test_atomic_receipt_writer_persists_partial_state_on_crash(self):
         with tempfile.TemporaryDirectory() as td:
