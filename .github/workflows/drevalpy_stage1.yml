@@ -1,0 +1,74 @@
+# Stage 1 baseline reproduction, offline pre-staging, and runtime/RAM smoke for daisybio/drevalpy v1.7.0.
+# Manual dispatch only; holds no secrets and publishes nothing. Runs trusted pinned code (drevalpy==1.7.0 +
+# tools/drevalpy_stage1.py) against hash-verified Zenodo archives (data/splits/leaderboard from record 24558031,
+# full 868-line landmark_genes meta from record 23159774), enforces socket-level offline execution on CTRPv2,
+# and uploads stage1_receipt.json + pip-freeze.txt as the run artifact.
+name: drevalpy-stage1
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drevalpy-stage1
+  cancel-in-progress: false
+
+jobs:
+  stage1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: runner disk and RAM fit check
+        run: |
+          df -h "$RUNNER_TEMP"
+          free -m
+          python3 - <<'PY'
+          import os, shutil
+          free_gb = shutil.disk_usage(os.environ["RUNNER_TEMP"]).free / (1024 ** 3)
+          mem_kb = int(next(l.split()[1] for l in open("/proc/meminfo") if l.startswith("MemTotal:")))
+          mem_gb = mem_kb / (1024 ** 2)
+          print(f"RUNNER_TEMP free: {free_gb:.1f} GiB; MemTotal: {mem_gb:.1f} GiB")
+          assert free_gb >= 10.0, f"need >=10 GiB free in RUNNER_TEMP, got {free_gb:.1f} GiB"
+          assert mem_gb >= 12.0, f"need >=12 GiB RAM, got {mem_gb:.1f} GiB"
+          PY
+
+      - name: python env (CPU torch + drevalpy 1.7.0)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --upgrade pip
+          "$RUNNER_TEMP/venv/bin/pip" install -q --index-url https://download.pytorch.org/whl/cpu "torch>=2.1"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "drevalpy==1.7.0" psutil
+          "$RUNNER_TEMP/venv/bin/pip" freeze > "$RUNNER_TEMP/pip-freeze.txt"
+
+      - name: stage 1 reproduction and fold-0 timing smoke
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -u tools/drevalpy_stage1.py \
+            --run-payload \
+            --work-dir "$RUNNER_TEMP/stage1_work" \
+            --out "$RUNNER_TEMP/stage1_receipt.json"
+          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+          import json, os
+          from pathlib import Path
+          rec = json.loads((Path(os.environ["RUNNER_TEMP"]) / "stage1_receipt.json").read_text())
+          summary = json.dumps(rec.get("gate_1_summary", {}), indent=2)
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("### drevalpy Stage 1 gate summary\n```json\n" + summary + "\n```\n")
+          PY
+
+      - name: upload stage 1 receipt
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: drevalpy-stage1-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/stage1_receipt.json
+            ${{ runner.temp }}/pip-freeze.txt
+          retention-days: 90
+          if-no-files-found: error

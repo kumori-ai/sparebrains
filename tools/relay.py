@@ -96,6 +96,31 @@ def running_dry(rows, backend):
     return len(last) == DRY_LAST and sum(map(is_empty, last)) >= DRY_SHARE * DRY_LAST
 
 
+def dry_benched(rows, backend, now_iso):
+    """A lane already given DRY_MAX_TOKENS whose last DRY_LAST calls at that budget still came back mostly
+    empty or timed out, the latest within BENCH_DAYS: doubling its room did not stop its thinking
+    (2026-12-24: openrouter-lfm-3-1-7b was empty on 129 of 134 calls at 32,000 while muse-ember-1-1 went 0 of 18
+    empty with a first-time solve), so sit it out across rungs for BENCH_DAYS rather than 20 calls per rung.
+    A gap of BENCH_DAYS or more between 32,000-token calls starts a fresh measurement window (Codex f4)."""
+    from datetime import datetime, timedelta
+    rest = timedelta(days=BENCH_DAYS)
+    parse = lambda r: datetime.fromisoformat(r["ts"].replace("Z", "+00:00"))
+    at_dry = [r for r in _calls(rows, backend)
+              if r.get("ts") and ((r.get("request_config") or {}).get("max_tokens") or 0) >= DRY_MAX_TOKENS]
+    if not at_dry:
+        return False
+    window = [at_dry[-1]]
+    for prev, curr in zip(reversed(at_dry[:-1]), reversed(at_dry[1:])):
+        if parse(curr) - parse(prev) >= rest:
+            break
+        window.append(prev)
+        if len(window) == DRY_LAST:
+            break
+    if len(window) < DRY_LAST or sum(is_empty(r) or is_timed_out(r) for r in window) < DRY_SHARE * DRY_LAST:
+        return False
+    return parse({"ts": now_iso}) - parse(window[0]) < rest
+
+
 def is_timed_out(r):
     return r.get("verdict") == "error" and bool(TIMED_OUT.search(r.get("reason") or ""))
 

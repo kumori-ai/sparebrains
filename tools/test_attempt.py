@@ -78,7 +78,7 @@ class RetryPacingTests(unittest.TestCase):
                    planned_per_target=1, previous_id=Mock(return_value=None),
                    benched=Mock(return_value=False), llm_chat=Mock(),
                    args=SimpleNamespace(max_tokens=256, call_timeout=60, max_calls=99, stop_on_accept=False, ladder=True),
-                   state={'calls': 0, 'errors': 0, 'accepts': 0, 'waits': 0}, exhausted={}, too_big={}, cut_cells=set(), fit_cap={}, skip=Mock(),
+                   state={'calls': 0, 'errors': 0, 'accepts': 0, 'waits': 0}, exhausted={}, too_big={}, cut_cells=set(), fit_cap={}, hist={}, skip=Mock(),
                    order=[{'backend': 'test-lane', 'provider': 'test'}, {'backend': 'test-sibling', 'provider': 'test'},
                           {'backend': 'other-lane', 'provider': 'other'}],
                    extract_proof=Mock(side_effect=RuntimeError('verifier boundary')))
@@ -278,6 +278,27 @@ class DeadLaneTests(RetryPacingTests):
         self.assertEqual(env['fit_cap'], {'test-lane': 4000}, 'the rest of the job starts at the size that fit')
         env['skip'].assert_not_called()
         self.assertEqual((env['too_big'], env['bench']['streak']), ({}, {}), 'a refusal is no lane error')
+
+    def test_never_fits_halving_onto_a_cut_budget_stops_without_asking_it(self):
+        """#840: 424 groq-qwen3-8-27b calls since 2026-11-10 re-asked cells at 4,000 after a 4,000 reasoning cut,
+        because build_ladder_queue checked cut_closed at 16,000 before never_fits halved fit_cap to 4,000."""
+        env, lane = self.runner()
+        lane['capability'] = {'is_reasoning_model': True}
+        env['hist'] = {('test', 'demo', 'test-lane'): {'cuts': 1, 'cut_budgets': {4000}},
+                       ('test', 'next', 'test-lane'): {'cuts': 1, 'cut_budgets': {4000}},
+                       ('test', 'fresh', 'test-lane'): {'cuts': 0, 'cut_budgets': set()}}
+        nf = attempt.KumoriAPIError('kumori /api/v1/llm/chat HTTP 503 : too big', status_code=503,
+                                    payload={'error_code': 'never_fits'})
+        env['llm_chat'].side_effect = [nf, nf, ('answer', 'test-lane', {})]
+        self.assertEqual(env['run_one']('demo', lane, 1), 'error_cut')
+        self.assertEqual([c.kwargs['max_tokens'] for c in env['llm_chat'].call_args_list], [16000, 8000],
+                         'halved to 4,000, saw 4,000 already cut, never sent 4,000')
+        self.assertEqual((env['record'].call_count, env['state']['calls']), (0, 0))
+        self.assertEqual(env['run_one']('next', lane, 1), 'error_cut')
+        self.assertEqual(len(env['llm_chat'].call_args_list), 2, 'fit_cap is already 4,000: zero calls on the next cut cell')
+        with self.assertRaisesRegex(RuntimeError, 'verifier boundary'):
+            env['run_one']('fresh', lane, 1)
+        self.assertEqual(env['llm_chat'].call_args.kwargs['max_tokens'], 4000, 'uncut cell still runs at 4,000')
 
     def test_a_row_records_the_max_tokens_the_call_was_sent(self):
         env, lane = self.runner()

@@ -3,6 +3,34 @@
 Dated, with receipts. Re-open one only with new evidence; otherwise it stands.
 Everything NOT here is open and lives in `PLAN.md` §6.
 
+## 2026-12-24
+
+- **One-week read on `DRY_MAX_TOKENS` (32,000): keep the budget, and bench lanes that stay mostly empty at 32,000
+  across all rungs (`relay.dry_benched`).**
+  - Measured 2026-12-24 across all committed ledger rows with `request_config.max_tokens == 32000`
+    (2026-12-16T05:53Z to 2026-12-23T11:51Z, 322 rows across 6 lanes):
+    - `openrouter-muse-ember-1-1` (the lane the 2026-12-16 change measured): 18 calls, 0 empty, 0 timed out, 16
+      rejects, 2 accepts, including a first-time solve (`imo_1992_p1`, 2026-12-16T07:17:44Z), and left `RUNNING_DRY`
+      (0 of last 10 empty).
+    - `openrouter-particle-1`: 7 calls, 0 empty, 4 timed out, 2 rejects, 1 accept (`imo_1962_p2`), left `RUNNING_DRY`.
+    - `requesty-gemma-4-31b-it`: 155 calls, 91 empty, 3 timed out, 46 rejects, 1 accept (`mil_c05_s03_ex12`), left
+      `RUNNING_DRY` (1 of last 10 empty).
+    - `openrouter-lfm-3-1-7b`: 134 calls, 129 empty (`reasoning_truncated`), 0 timed out, 5 rejects, 0 accepts, still
+      `RUNNING_DRY` (10 of last 10 empty).
+    - `openrouter-openrouter-free` (5 rows: 2 skipped, 2 timed out, 1 reject) and `agnes-agnes-2-5-flash` (3 empty).
+  - Why not revert `DRY_MAX_TOKENS` (Claude `20261224T172446579813Z_claude` f1, confirmed on the ledger): the 76.4%
+    aggregate error rate (246 of 322) came from lane mix (289 of 322 rows were `gemma-4-31b-it` and `lfm-3-1-7b`),
+    while the lanes that stop thinking between 16,000 and 32,000 answered and produced the window's only first-time
+    solve. `lfm-3-1-7b` burned 131 `ladder-x3` and 3 `relay` calls (134 total) because `ladder_dud` counts 20 calls
+    per rung separately across 11 rungs.
+  - What changed: `DRY_MAX_TOKENS` stays at 32,000; `relay.dry_benched` skips a lane in both the ladder and the relay
+    for `BENCH_DAYS` (3 days) once its last `DRY_LAST` (10) calls at `max_tokens >= DRY_MAX_TOKENS` since any
+    3-day rest gap are 60%+ empty or timed out, then resets the measurement window after rest.
+- **Halving `max_tokens` on `never_fits` checks `cut_closed` at the halved budget before calling (#840).** Since
+  2026-11-10, 424 `groq-qwen3-8-27b` calls re-asked cells at 4,000 after a 4,000 reasoning cut because
+  `build_ladder_queue` checked `cut_closed` at 16,000 before `never_fits` halved `fit_cap` to 4,000. `attempt.run_one`
+  now checks `cut_closed` on `sent_tokens(lane)` inside the try loop and returns `error_cut` with zero calls.
+
 ## 2026-12-16
 
 - **A thinking lane that keeps coming back empty gets 32,000 output tokens, as well as the low-effort ask.**

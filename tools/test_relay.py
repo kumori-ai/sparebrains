@@ -404,6 +404,25 @@ class EmptyLaneTests(unittest.TestCase):
         finally:
             attempt.RUNNING_DRY.difference_update({"dry-lane", "dry-chat"})
 
+    def test_dry_benched_parks_a_lane_still_empty_at_doubled_budget_and_expires(self):
+        def rows_at(verdicts, max_tokens=relay.DRY_MAX_TOKENS):
+            rs = self.rows("lfm", verdicts, mode="cold", day="2026-12-23")
+            for r in rs:
+                r["request_config"] = {"max_tokens": max_tokens}
+            return rs
+        self.assertTrue(relay.dry_benched(rows_at(["error"] * 6 + ["reject"] * 4), "lfm", "2026-12-24T12:00:00+00:00"))
+        self.assertFalse(relay.dry_benched(rows_at(["error"] * 5 + ["reject"] * 5), "lfm", "2026-12-24T12:00:00+00:00"))
+        self.assertFalse(relay.dry_benched(rows_at(["error"] * 9), "lfm", "2026-12-24T12:00:00+00:00"), "needs 10 calls at 32k")
+        self.assertFalse(relay.dry_benched(rows_at(["error"] * 10, max_tokens=relay.MAX_TOKENS), "lfm", "2026-12-24T12:00:00+00:00"),
+                         "16k cuts enter RUNNING_DRY first; only 32k failures trigger dry_benched")
+        self.assertFalse(relay.dry_benched(rows_at(["error"] * 10), "lfm", "2026-12-27T00:00:00+00:00"), "expires after BENCH_DAYS")
+        # Codex f4: after a >= BENCH_DAYS rest gap, 1 fresh call (even alongside 9 pre-rest empties) starts a new window
+        old_nine = rows_at(["error"] * 9)
+        fresh_one = [dict(backend="lfm", verdict="accept", try_mode="cold", ts="2026-12-28T01:00:00+00:00",
+                          reason="ok", request_config={"max_tokens": relay.DRY_MAX_TOKENS})]
+        self.assertFalse(relay.dry_benched(old_nine + fresh_one, "lfm", "2026-12-28T02:00:00+00:00"),
+                         "a rest of BENCH_DAYS resets the measurement window")
+
 
 class LayoutTests(unittest.TestCase):
     def test_the_first_line_shallower_than_the_rest_is_aligned(self):

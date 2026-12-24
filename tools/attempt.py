@@ -446,9 +446,15 @@ def main():
             sys.exit("--relay needs --only or --relay-next")
         strength = relay.lane_strength(ledger_rows, RUNGS)
         now_iso = datetime.now(timezone.utc).isoformat()
-        benched_out = [l["backend"] for l in known + unknown if relay.relay_benched(ledger_rows, l["backend"], now_iso)]
-        for b in benched_out:
+        benched_relay = [l["backend"] for l in known + unknown if relay.relay_benched(ledger_rows, l["backend"], now_iso)]
+        for b in benched_relay:
             print(f"  {b}: its last {relay.BENCH_LAST} relay calls all came back empty; out of the relay for {relay.BENCH_DAYS} days")
+        benched_dry = [l["backend"] for l in known + unknown
+                       if l["backend"] not in benched_relay and relay.dry_benched(ledger_rows, l["backend"], now_iso)]
+        for b in benched_dry:
+            print(f"  {b}: {relay.DRY_SHARE:.0%}+ of its last {relay.DRY_LAST} calls at {relay.DRY_MAX_TOKENS:,} tokens "
+                  f"came back empty or timed out; out of the relay for {relay.BENCH_DAYS} days")
+        benched_out = benched_relay + benched_dry
         failing = [l["backend"] for l in known + unknown if l["backend"] not in benched_out
                    and relay.relay_failing(ledger_rows, l["backend"], now_iso)]
         for b in failing:
@@ -552,6 +558,7 @@ def main():
     too_big = {}                                         # backend → shortest prompt (chars) the router said never fits
     cut_cells = set()                                    # (set, target, backend) a reasoning cut closed this job
     fit_cap = {}                                         # backend → max_tokens it was halved to on never_fits, this job
+    hist = {}                                            # (set, target, backend) → owed_history, populated when --ladder runs
 
     def sent_tokens(lane):
         return min(lane_max_tokens(lane, args.max_tokens), fit_cap.get(lane["backend"], 10 ** 9))
@@ -662,6 +669,10 @@ def main():
             while tries < 2:
                 tries += 1
                 sent = sent_tokens(lane)
+                with lock:
+                    already_cut = not relay_ctx and cut_closed(hist.get((tset, name, lane["backend"]), {}), sent)
+                if already_cut:                          # never_fits halved fit_cap onto a budget already cut (#840)
+                    return "error_cut"
                 try:
                     t_up = time.monotonic()
                     try:
@@ -1170,7 +1181,16 @@ def main():
         work = build_ladder_queue(sets, order, args.attempts, hist, budget_of=lambda l: lane_max_tokens(l, args.max_tokens))
         # A lane that keeps running dry on a rung is skipped there and kept everywhere else (DECISIONS.md 2026-10-08)
         now_iso = datetime.now(timezone.utc).isoformat()
-        duds = {(l["backend"], r) for l in order for r in RUNGS if relay.ladder_dud(ledger_rows, l["backend"], r, now_iso)}
+        dry_out = {l["backend"] for l in order if relay.dry_benched(ledger_rows, l["backend"], now_iso)}
+        for b in sorted(dry_out):
+            print(f"  {b}: {relay.DRY_SHARE:.0%}+ of its last {relay.DRY_LAST} calls at {relay.DRY_MAX_TOKENS:,} tokens "
+                  f"came back empty or timed out; skipped for {relay.BENCH_DAYS} days")
+        if dry_out:
+            before = len(work)
+            work = type(work)(item for item in work if item[5]["backend"] not in dry_out)
+            print(f"ladder: {before - len(work)} cells set aside on lanes still dry at {relay.DRY_MAX_TOKENS:,}")
+        duds = {(l["backend"], r) for l in order for r in RUNGS
+                if l["backend"] not in dry_out and relay.ladder_dud(ledger_rows, l["backend"], r, now_iso)}
         for b, r in sorted(duds):
             print(f"  {b} on {r}: {relay.LADDER_DUD_SHARE:.0%}+ of its last {relay.LADDER_DUD_LAST} ladder calls there came "
                   f"back empty; skipped on {r} for {relay.BENCH_DAYS} days (other rungs and the relay still ask it)")
@@ -1377,7 +1397,9 @@ def main():
         now_iso = datetime.now(timezone.utc).isoformat()
         # The strongest live lane of each of three providers, not the three strongest lanes: on 2026-10-08 those
         # were all openrouter, whose account-wide daily share was spent, and every ask came back empty.
-        ranked = relay.strongest([l for l in known + unknown if not relay.relay_benched(ledger_rows, l["backend"], now_iso)],
+        ranked = relay.strongest([l for l in known + unknown
+                                  if not relay.relay_benched(ledger_rows, l["backend"], now_iso)
+                                  and not relay.dry_benched(ledger_rows, l["backend"], now_iso)],
                                  strength, 50)
         provers, used = [], set()
         for l in ranked:
