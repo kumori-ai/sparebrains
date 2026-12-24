@@ -5,6 +5,24 @@ Everything NOT here is open and lives in `PLAN.md` §6.
 
 ## 2026-12-24
 
+- **Clean model-alone arm for Haiku 5.5 on the 2026-12-07 open-14 set: 9 of 14, against 10 of 14 through Claude Code
+  in plan mode; 4 of its 28 calls never got a fair run.** Calls made 2026-12-07, Lean-checked on the TUF 2026-12-24
+  (one job, 1,153 s, canaries behaved). Harness: `claude -p` with its own one-line system prompt, no setting sources,
+  no tools, no plan mode, `--effort xhigh`; a canary showed the default config leaks the maintainer's rules and the
+  clean one does not. Per try both arms pass Lean 14 of 28.
+  - Clean arm's 28 calls: 14 returned code and all 14 pass Lean and the static checks; 8 ended at 512K output tokens
+    with no answer (the 128K per-response limit, continued three times); 2 returned no code (both
+    `imoshortlist_2007_algebra_p6`, none citing plan mode, against 6 plan-mode refusals); 4 had no fair run (Mac
+    asleep, or the plan's 5-hour limit) and could not be re-run on 12-24 because that login's subscription is refused.
+    So 9 is a floor; 11 is the ceiling.
+  - The arms differ by problem: clean passes `amc12a_2021_p12` and `amc12b_2021_p13`, which the plan-mode arm and its
+    repair round did not; plan mode passes `amc12a_2020_p25`, `amc12a_2021_p25` and `imo_1997_p5`, where clean ran out
+    of output. Across both arms and the repair round, 13 of the 14 have a Lean-passing Haiku proof on disk; only
+    `imoshortlist_2007_algebra_p6` has none.
+  - Not a like-for-like pair: effort (xhigh here, not set in plan mode) and context differ, and n = 14 with 2 tries.
+    Read it as "the global rules and plan mode did not create the result", not as a lift either way.
+  - Artifacts (gitignored): `.lake/guided/haiku-clean14-2026-12-07/` (`report.txt`). Nothing posted.
+
 - **One-week read on `DRY_MAX_TOKENS` (32,000): keep the budget, and bench lanes that stay mostly empty at 32,000
   across all rungs (`relay.dry_benched`).**
   - Measured 2026-12-24 across all committed ledger rows with `request_config.max_tokens == 32000`
