@@ -1,0 +1,647 @@
+{
+ "brief": {
+  "fixes": [
+   "Lost before the kernel: 53 of 121 (44%), 50 upstream timeout, 2 reasoning cut at max_tokens, 1 upstream error; at least 8 days running at 20% or more; the edge-cut rescue saved 0 of 34, because the saved results were the upstream timeouts themselves (kumori's routing).",
+   "prover idle 28.6 days: restart it or retire it from the report.",
+   "openproblems.bio's data source is down since 2026-11-23 (AccessDenied); its two scheduled workflows stay disabled (DECISIONS 2026-11-05).",
+   "openproblems.bio: 138 crashed beside 144 scored (49% of rounds)."
+  ],
+  "headline": "0 new solves \u00b7 accept rate 0% off baseline \u00b7 44% lost pre-kernel",
+  "ideas": [],
+  "losses": [],
+  "preheader": "0/68 accepted on all targets \u00b7 369 solved ever, 9 open \u00b7 most accepts cloudflare_2-llama-3-3-70b-instruct 0/16",
+  "wins": [
+   "Most accepts: cloudflare_2-llama-3-3-70b-instruct, 0/16 (0%)."
+  ]
+ },
+ "day": "2026-12-25",
+ "first_solves": [],
+ "grades": [
+  {
+   "accepts": 0,
+   "answered": 0,
+   "first_solves": [],
+   "grade": "kindergarten",
+   "lanes": [],
+   "open": 0,
+   "solved": 74
+  },
+  {
+   "accepts": 0,
+   "answered": 0,
+   "first_solves": [],
+   "grade": "middle school",
+   "lanes": [],
+   "open": 0,
+   "solved": 60
+  },
+  {
+   "accepts": 0,
+   "answered": 68,
+   "first_solves": [],
+   "grade": "high school",
+   "lanes": [
+    {
+     "accepts": 0,
+     "answered": 16,
+     "lane": "cloudflare-llama-70b",
+     "tier": "high"
+    },
+    {
+     "accepts": 0,
+     "answered": 16,
+     "lane": "cloudflare_2-llama-3-3-70b-instruct",
+     "tier": "high"
+    },
+    {
+     "accepts": 0,
+     "answered": 4,
+     "lane": "cloudflare-qwen-coder",
+     "tier": "high"
+    },
+    {
+     "accepts": 0,
+     "answered": 4,
+     "lane": "meganova-manta-flash-1-0",
+     "tier": "?"
+    },
+    {
+     "accepts": 0,
+     "answered": 4,
+     "lane": "meganova-manta-mini-1-0",
+     "tier": "tiny"
+    },
+    {
+     "accepts": 0,
+     "answered": 4,
+     "lane": "meganova-sapphira-l3-3-70b-0-1",
+     "tier": "?"
+    },
+    {
+     "accepts": 0,
+     "answered": 3,
+     "lane": "groq-gptoss-20b",
+     "tier": "high"
+    },
+    {
+     "accepts": 0,
+     "answered": 3,
+     "lane": "routeway-gemma-4-26b-a4b-it-darksoul",
+     "tier": "tiny"
+    },
+    {
+     "accepts": 0,
+     "answered": 2,
+     "lane": "meganova-l3-3-ms-nevoria-70b",
+     "tier": "high"
+    },
+    {
+     "accepts": 0,
+     "answered": 2,
+     "lane": "meganova-mistral-small-3-2-24b-instruct-2506",
+     "tier": "medium"
+    },
+    {
+     "accepts": 0,
+     "answered": 2,
+     "lane": "routeway-gemma-4-26b-a4b-it-chimerax",
+     "tier": "tiny"
+    },
+    {
+     "accepts": 0,
+     "answered": 2,
+     "lane": "routeway-gemma-4-26b-a4b-it-luminous",
+     "tier": "tiny"
+    },
+    {
+     "accepts": 0,
+     "answered": 2,
+     "lane": "sealion-gemma-sea-lion-v4-27b-it",
+     "tier": "medium"
+    },
+    {
+     "accepts": 0,
+     "answered": 1,
+     "lane": "agnes-agnes-2-5-flash",
+     "tier": "medium"
+    },
+    {
+     "accepts": 0,
+     "answered": 1,
+     "lane": "agnes-agnes-3-0-flash",
+     "tier": "?"
+    },
+    {
+     "accepts": 0,
+     "answered": 1,
+     "lane": "openrouter-crouton",
+     "tier": "?"
+    },
+    {
+     "accepts": 0,
+     "answered": 1,
+     "lane": "routeway-gemma-4-26b-a4b-it-moonlight",
+     "tier": "?"
+    }
+   ],
+   "open": 9,
+   "solved": 235
+  },
+  {
+   "accepts": 0,
+   "answered": 0,
+   "first_solves": [],
+   "grade": "college",
+   "lanes": [],
+   "open": 0,
+   "solved": 0
+  }
+ ],
+ "hours": 24,
+ "kaggle": {
+  "failed": [],
+  "finished": [],
+  "held": []
+ },
+ "off_baseline": {
+  "accepted_off": 0,
+  "answered_off": 68,
+  "baseline": "baseline-2-2026-11-09",
+  "in_baseline": 214,
+  "lanes": [
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "agnes-agnes-2-5-flash"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 1,
+    "calls_off": 1,
+    "distinct_targets_accepted_off": 0,
+    "lane": "agnes-agnes-3-0-flash"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 18,
+    "calls_off": 18,
+    "distinct_targets_accepted_off": 0,
+    "lane": "cloudflare-llama-70b"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 9,
+    "calls_off": 9,
+    "distinct_targets_accepted_off": 0,
+    "lane": "cloudflare-qwen-coder"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "cloudflare_2-glm-4-7-flash"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 16,
+    "calls_off": 16,
+    "distinct_targets_accepted_off": 0,
+    "lane": "cloudflare_2-llama-3-3-70b-instruct"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "cloudflare_2-qwen2-5-coder-32b-instruct"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "cloudflare_2-qwen3-8-27b"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "groq-gptoss-20b"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 2,
+    "calls_off": 2,
+    "distinct_targets_accepted_off": 0,
+    "lane": "meganova-l3-3-ms-nevoria-70b"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 4,
+    "calls_off": 4,
+    "distinct_targets_accepted_off": 0,
+    "lane": "meganova-manta-flash-1-0"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 4,
+    "calls_off": 4,
+    "distinct_targets_accepted_off": 0,
+    "lane": "meganova-manta-mini-1-0"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "meganova-mistral-small-3-2-24b-instruct-2506"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 4,
+    "calls_off": 4,
+    "distinct_targets_accepted_off": 0,
+    "lane": "meganova-sapphira-l3-3-70b-0-1"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 1,
+    "calls_off": 1,
+    "distinct_targets_accepted_off": 0,
+    "lane": "openrouter-crouton"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 11,
+    "calls_off": 11,
+    "distinct_targets_accepted_off": 0,
+    "lane": "openrouter-flint"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 11,
+    "calls_off": 11,
+    "distinct_targets_accepted_off": 0,
+    "lane": "openrouter-flint-v1-1"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 2,
+    "calls_off": 2,
+    "distinct_targets_accepted_off": 0,
+    "lane": "routeway-gemma-4-26b-a4b-it-chimerax"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "routeway-gemma-4-26b-a4b-it-darksoul"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 3,
+    "calls_off": 3,
+    "distinct_targets_accepted_off": 0,
+    "lane": "routeway-gemma-4-26b-a4b-it-luminous"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 1,
+    "calls_off": 1,
+    "distinct_targets_accepted_off": 0,
+    "lane": "routeway-gemma-4-26b-a4b-it-moonlight"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 2,
+    "calls_off": 2,
+    "distinct_targets_accepted_off": 0,
+    "lane": "sealion-gemma-sea-lion-v4-27b-it"
+   },
+   {
+    "accepts": 0,
+    "accepts_off": 0,
+    "calls": 11,
+    "calls_off": 11,
+    "distinct_targets_accepted_off": 0,
+    "lane": "sealion-qwen-sea-lion-v4-5-27b-it"
+   }
+  ],
+  "unknown": 0,
+  "untested": 0
+ },
+ "relay": {
+  "backed_off": true,
+  "last": "2026-12-24T04:53:24+00:00"
+ },
+ "rungs": [
+  {
+   "idle_days": 0.1,
+   "last": "2026-12-25T02:04:03+00:00",
+   "rung": "competition math (ladder)"
+  },
+  {
+   "idle_days": 0.9,
+   "last": "2026-12-24T05:53:06+00:00",
+   "rung": "relay"
+  },
+  {
+   "idle_days": 28.6,
+   "last": "2026-11-26T12:05:38+00:00",
+   "rung": "prover"
+  },
+  {
+   "idle_days": 39.0,
+   "last": "2026-11-16T04:09:00+00:00",
+   "rung": "decompose"
+  },
+  {
+   "idle_days": 46.0,
+   "last": "2026-11-09T02:20:02+00:00",
+   "rung": "goal batches (GPU)"
+  },
+  {
+   "accepts_ever": 0,
+   "idle_days": 38.9,
+   "last": "2026-11-16T04:45:53+00:00",
+   "rung": "formal-conjectures",
+   "tries_24h": 0
+  },
+  {
+   "crashed": 138,
+   "drift": null,
+   "idle_days": 50.4,
+   "last": "2026-11-04T17:09:23+00:00",
+   "qualify": {
+    "at": "2026-11-04T21:28:23+00:00",
+    "mean_pearson_delta": null,
+    "passed": false,
+    "sites": 1
+   },
+   "qualify_runs": 11,
+   "rounds_24h": 0,
+   "rung": "openproblems.bio",
+   "scored": 144,
+   "source": {
+    "at": "2026-12-25T03:20:05+00:00",
+    "code": "AccessDenied",
+    "down_since": "2026-11-23T01:56:43+00:00",
+    "ok": false
+   }
+  }
+ ],
+ "speed": [
+  {
+   "accepted": 11,
+   "accepted_off": 3,
+   "lane": "agnes-agnes-2-5-flash@none",
+   "prev_accepted": 9,
+   "prev_targets": 40,
+   "prev_week": "2026-12-14",
+   "refused": 3,
+   "size_b": null,
+   "targets": 41,
+   "targets_off": 32,
+   "week": "2026-12-21"
+  }
+ ],
+ "stalled": [
+  {
+   "idle_days": 113,
+   "lanes": 85,
+   "last_progress": null,
+   "paths": {
+    "cold": 153,
+    "fixer+loop": 180,
+    "goal-closer": 16,
+    "leanstral": 24,
+    "lemma-queue": 2,
+    "prover": 25,
+    "relay": 137,
+    "repair": 106
+   },
+   "rung": "imo",
+   "target": "imoshortlist_2007_algebra_p6",
+   "target_set": "minif2f/test",
+   "tries": 643
+  },
+  {
+   "idle_days": 113,
+   "lanes": 81,
+   "last_progress": null,
+   "paths": {
+    "cold": 176,
+    "fixer": 2,
+    "fixer+loop": 157,
+    "goal-closer": 16,
+    "leanstral": 23,
+    "lemma-queue": 3,
+    "prover": 21,
+    "prover+plan": 2,
+    "relay": 158,
+    "repair": 125
+   },
+   "rung": "amc12",
+   "target": "amc12a_2021_p25",
+   "target_set": "minif2f/test",
+   "tries": 683
+  },
+  {
+   "idle_days": 113,
+   "lanes": 81,
+   "last_progress": null,
+   "paths": {
+    "cold": 193,
+    "fixer": 7,
+    "fixer+loop": 183,
+    "goal-closer": 8,
+    "leanstral": 10,
+    "lemma-queue": 3,
+    "prover": 19,
+    "prover+plan": 1,
+    "relay": 146,
+    "repair": 141
+   },
+   "rung": "amc12",
+   "target": "amc12a_2020_p9",
+   "target_set": "minif2f/test",
+   "tries": 711
+  },
+  {
+   "idle_days": 113,
+   "lanes": 80,
+   "last_progress": null,
+   "paths": {
+    "cold": 146,
+    "fixer+loop": 120,
+    "goal-closer": 16,
+    "leanstral": 16,
+    "lemma-queue": 2,
+    "prover": 22,
+    "relay": 137,
+    "repair": 109
+   },
+   "rung": "imo",
+   "target": "imo_1997_p5",
+   "target_set": "minif2f/test",
+   "tries": 568
+  },
+  {
+   "idle_days": 113,
+   "lanes": 85,
+   "last_progress": null,
+   "paths": {
+    "cold": 169,
+    "fixer+loop": 105,
+    "goal-closer": 16,
+    "leanstral": 20,
+    "lemma-queue": 2,
+    "prover": 31,
+    "relay": 138,
+    "repair": 130
+   },
+   "rung": "imo",
+   "target": "imo_1984_p6",
+   "target_set": "minif2f/test",
+   "tries": 611
+  },
+  {
+   "idle_days": 113,
+   "lanes": 115,
+   "last_progress": null,
+   "paths": {
+    "cold": 182,
+    "fixer+loop": 180,
+    "leanstral": 22,
+    "lemma-queue": 2,
+    "prover": 26,
+    "relay": 145,
+    "repair": 142
+   },
+   "rung": "imo",
+   "target": "imo_1985_p6",
+   "target_set": "minif2f/test",
+   "tries": 699
+  },
+  {
+   "idle_days": 113,
+   "lanes": 82,
+   "last_progress": null,
+   "paths": {
+    "cold": 157,
+    "fixer": 1,
+    "fixer+loop": 444,
+    "leanstral": 9,
+    "lemma-queue": 2,
+    "prover": 25,
+    "prover+plan": 1,
+    "relay": 156,
+    "repair": 126
+   },
+   "rung": "amc12",
+   "target": "amc12b_2021_p13",
+   "target_set": "minif2f/test",
+   "tries": 921
+  },
+  {
+   "idle_days": 113,
+   "lanes": 84,
+   "last_progress": null,
+   "paths": {
+    "cold": 218,
+    "fixer": 3,
+    "fixer+loop": 222,
+    "goal-closer": 8,
+    "leanstral": 8,
+    "lemma-queue": 3,
+    "prover": 27,
+    "prover+plan": 2,
+    "relay": 150,
+    "repair": 117
+   },
+   "rung": "amc12",
+   "target": "amc12a_2020_p25",
+   "target_set": "minif2f/test",
+   "tries": 758
+  },
+  {
+   "idle_days": 113,
+   "lanes": 109,
+   "last_progress": null,
+   "paths": {
+    "cold": 231,
+    "fixer": 2,
+    "fixer+loop": 223,
+    "goal-closer": 16,
+    "leanstral": 18,
+    "lemma-queue": 3,
+    "prover": 25,
+    "prover+plan": 3,
+    "relay": 155,
+    "repair": 115
+   },
+   "rung": "amc12",
+   "target": "amc12a_2021_p12",
+   "target_set": "minif2f/test",
+   "tries": 791
+  }
+ ],
+ "to": "2026-12-25T03:20:05.840404+00:00",
+ "totals": {
+  "accepted": 0,
+  "answered": 68,
+  "errors": {
+   "reasoning cut at max_tokens": 2,
+   "upstream error": 1,
+   "upstream timeout": 50
+  },
+  "judged": 121,
+  "lanes": 23,
+  "open": 9,
+  "problems": 60,
+  "recovered": {
+   "accepted": 0,
+   "answers": 0,
+   "attempted": 34,
+   "by_original": {
+    "524": 34
+   },
+   "estimated": 0,
+   "failed": 34
+  },
+  "solved_ever": 369
+ },
+ "window": {
+  "built_from": "6a686a4e0cfb7b5b1c4b706024f2cb93cf0a7cd2",
+  "from": "7cb912e8044c0bc94eeabfa9c668522de4760d7c",
+  "from_report": "2026-12-24",
+  "kind": "arrived"
+ }
+}
