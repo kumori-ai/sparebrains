@@ -510,6 +510,30 @@ def summarize_eval_rows(rows: list[dict[str, str]], test_mode: str = "LCO", rand
     return out
 
 
+def cache_gene_features(load):
+    from copy import deepcopy
+    from functools import lru_cache
+    pristine = lru_cache(maxsize=1)(load)
+
+    def isolated(feature_type, gene_list, data_path, dataset_name):
+        args = dict(feature_type=feature_type, gene_list=gene_list, data_path=data_path, dataset_name=dataset_name)
+        if (feature_type, gene_list, dataset_name) != ("gene_expression", "landmark_genes", "CTRPv2"):
+            return load(**args)
+        before = pristine.cache_info().hits
+        result = deepcopy(pristine(**args))
+        print("[phase] feature cache hit" if pristine.cache_info().hits > before else "[phase] feature cache miss")
+        return result
+    return isolated
+
+
+def prediction_signature(root):
+    path, = root.glob("**/ElasticNet/predictions/predictions_split_0.csv")
+    rows = parse_eval_csv(path)
+    if not rows or not all(math.isfinite(float(r["predictions"])) for r in rows):
+        raise ValueError("empty or nonfinite ElasticNet predictions")
+    return {"rows": len(rows), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 CHILD_RUNNER_CODE = r'''
 import json, os, shutil, sys
 from pathlib import Path
@@ -535,6 +559,9 @@ from drevalpy.cli._helpers import normalize_list_argv
 from drevalpy.visualization.utils import parse_results, prep_results, write_results
 
 assert drevalpy.__version__ == cfg["expected_version"], f"got {drevalpy.__version__}"
+if cfg.get("cache_features"):
+    import drevalpy.models.utils as utils
+    utils.load_and_select_gene_features = s1.cache_gene_features(utils.load_and_select_gene_features)
 
 print("[phase] splits")
 if cfg.get("splits_src"):
@@ -571,7 +598,43 @@ write_results(path_out=f"{run_out_dir}/", eval_results=ev, eval_results_per_drug
 '''
 
 
-def execute_tuf_payload(work_dir: Path, out_json: Path) -> None:
+def compare_elasticnet_cache(receipt, run, work, data, splits):
+    report = receipt["cache_comparison"] = {"identical": False, "arms": {}}
+    arms = report["arms"]
+    for name in ("reference", "cached", "repeat"):
+        root = work / name
+        result = run(name, {
+            "expected_version": DREVALPY_VERSION, "offline": True, "splits_src": str(splits),
+            "run_id": "fold0", "dataset_name": "CTRPv2", "test_mode": "LCO",
+            "path_data": str(data), "result_path": str(root), "models": ["ElasticNet"],
+            "baselines": ["NaiveMeanEffectsPredictor"], "cache_features": name == "cached",
+        }, timeout_s=1800)
+        events = [e["event"] for e in result["timeline"]]
+        arm = arms[name] = {"seconds": result["wall_s"], "hits": events.count("[phase] feature cache hit"),
+                            "misses": events.count("[phase] feature cache miss")}
+        if result["rc"] or result["timed_out"] or "[phase] offline canary passed" not in events:
+            arm["error"] = result["output_tail"][-1200:]
+            return
+        if name == "cached" and (arm["misses"] != 1 or arm["hits"] < 20):
+            raise RuntimeError("expected one load and reuse across the 21-point ElasticNet grid")
+        metrics = result["summary"]["ElasticNet"]["per_split"]
+        if set(metrics) != {"0"} or not all(math.isfinite(metrics["0"][m]) for m in REQUIRED_METRICS):
+            raise ValueError("missing or invalid fold-0 metrics")
+        arm["metrics"] = metrics["0"]
+        arm["predictions"] = prediction_signature(root)
+        if name != "reference":
+            ref = arms["reference"]
+            same = all(arm[k] == ref[k] for k in ("metrics", "predictions"))
+            if name == "repeat":
+                report["reference_reproducible"] = same
+                return
+            report.update(identical=same, saved_seconds=round(ref["seconds"] - arm["seconds"], 2),
+                          cached_within_15min=arm["seconds"] <= TABULAR_FOLD0_TIMEOUT_S)
+            if same:
+                return
+
+
+def execute_tuf_payload(work_dir: Path, out_json: Path, compare_cache=False) -> None:
     """Runs inside the TUF job folder using the job-local jvenv."""
     if work_dir.exists() and any(work_dir.iterdir()):
         raise RuntimeError(f"work_dir must be empty/fresh before Stage 1 payload runs: {work_dir}")
@@ -667,7 +730,10 @@ def execute_tuf_payload(work_dir: Path, out_json: Path) -> None:
             cfg_path = work_dir / f"cfg_{name}.json"
             cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
             print(f"[stage1] starting child run {name} (timeout={timeout_s}s)...", flush=True)
-            res = run_monitored([sys.executable, "-u", str(child_script), str(cfg_path)], cwd=work_dir, timeout_s=timeout_s)
+            env = dict(os.environ, PYTHONHASHSEED="42", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
+                       MKL_NUM_THREADS="1") if compare_cache else None
+            res = run_monitored([sys.executable, "-u", str(child_script), str(cfg_path)], cwd=work_dir,
+                                timeout_s=timeout_s, env=env)
             receipt.setdefault("children", {})[name] = {
                 k: res[k] for k in ("rc", "timed_out", "wall_s", "peak_rss_mb", "timeline")
             }
@@ -677,6 +743,17 @@ def execute_tuf_payload(work_dir: Path, out_json: Path) -> None:
             if res["rc"] == 0 and eval_csv.is_file():
                 res["summary"] = summarize_eval_rows(parse_eval_csv(eval_csv), test_mode=cfg["test_mode"])
             return res
+
+        splits_fold0 = work_dir / "pinned_splits_fold0"
+        splits_fold0.mkdir(parents=True, exist_ok=True)
+        for f in splits_dir.glob("cv_split_0_*.csv"):
+            shutil.copy2(f, splits_fold0 / f.name)
+
+        if compare_cache:
+            receipt["phase"] = "cache_comparison"
+            compare_elasticnet_cache(receipt, _exec_run, work_dir, data_ctrp, splits_fold0)
+            receipt["phase"] = "cache_comparison_completed"
+            return
 
         # 2. TOYv1 smoke + cross-run determinism (separate data_toy directory!)
         data_toy = work_dir / "data_toy"
@@ -777,11 +854,6 @@ def execute_tuf_payload(work_dir: Path, out_json: Path) -> None:
         write_receipt_atomic(out_json, receipt)
 
         # 4. Tabular feature-using baseline 1-fold (cv_split_0) timing, RAM, and fold-0 leaderboard comparison
-        splits_fold0 = work_dir / "pinned_splits_fold0"
-        splits_fold0.mkdir(parents=True, exist_ok=True)
-        for f in splits_dir.glob("cv_split_0_*.csv"):
-            shutil.copy2(f, splits_fold0 / f.name)
-
         tabular_fold0 = {}
         receipt["ctrpv2_lco_tabular_fold0"] = tabular_fold0
         for model_name in TABULAR_CANDIDATES:
@@ -902,6 +974,7 @@ def main() -> int:
     ap.add_argument("--run-payload", "--tuf-payload", dest="run_payload", action="store_true",
                     help="run Stage 1 reproduction payload inside an isolated work directory")
     ap.add_argument("--launch-tuf", action="store_true", help="launch ghost job on TUF from Mac")
+    ap.add_argument("--compare-cache", action="store_true")
     ap.add_argument("--work-dir", type=Path, default=Path("work"))
     ap.add_argument("--out", type=Path, default=Path("stage1_receipt.json"))
     ap.add_argument("--offload", type=Path, default=Path("ledger/experiments/drevalpy-stage1"))
@@ -909,8 +982,10 @@ def main() -> int:
 
     if args.run_payload:
         out_p = args.out.resolve()
-        execute_tuf_payload(args.work_dir.resolve(), out_p)
+        execute_tuf_payload(args.work_dir.resolve(), out_p, args.compare_cache)
         rec = json.loads(out_p.read_text(encoding="utf-8"))
+        if args.compare_cache:
+            return 0 if rec.get("cache_comparison", {}).get("identical") else 1
         if not gate_1_passed(rec):
             print(f"[stage1] Gate 1 FAILED: {json.dumps(rec.get('gate_1_summary', {}), sort_keys=True)}", file=sys.stderr)
             return 1

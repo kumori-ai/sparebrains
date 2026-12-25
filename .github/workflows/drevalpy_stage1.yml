@@ -7,6 +7,11 @@ name: drevalpy-stage1
 
 on:
   workflow_dispatch:
+    inputs:
+      compare_cache:
+        type: boolean
+        description: "Only compare ElasticNet fold 0 with and without feature caching (not Gate 1)"
+        default: false
 
 permissions:
   contents: read
@@ -57,7 +62,7 @@ jobs:
         run: |
           rc=0
           "$RUNNER_TEMP/venv/bin/python" -u tools/drevalpy_stage1.py \
-            --run-payload \
+            --run-payload ${{ inputs.compare_cache && '--compare-cache' || '' }} \
             --work-dir "$RUNNER_TEMP/stage1_work" \
             --out "$RUNNER_TEMP/stage1_receipt.json" || rc=$?
           if [ -f "$RUNNER_TEMP/stage1_receipt.json" ]; then
@@ -65,10 +70,10 @@ jobs:
           import json, os
           from pathlib import Path
           rec = json.loads((Path(os.environ["RUNNER_TEMP"]) / "stage1_receipt.json").read_text())
-          summary = json.dumps(rec.get("gate_1_summary", {}), indent=2)
+          summary = json.dumps(rec.get("cache_comparison", rec.get("gate_1_summary", {})), indent=2)
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
-              fh.write("### drevalpy Stage 1 gate summary\n```json\n" + summary + "\n```\n")
+              fh.write("### drevalpy run summary\n```json\n" + summary + "\n```\n")
           PY
           fi
           exit "$rc"

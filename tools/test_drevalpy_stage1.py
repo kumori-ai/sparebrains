@@ -9,6 +9,56 @@ import drevalpy_stage1 as s1
 
 
 class DrevalpyStage1Tests(unittest.TestCase):
+    def test_cache_diagnostic_separates_speed_from_identity(self):
+        def run(name, cfg, timeout_s):
+            path = Path(cfg["result_path"]) / "fold0/CTRPv2/LCO/ElasticNet/predictions"
+            path.mkdir(parents=True)
+            events = ["[phase] offline canary passed"]
+            changed = cfg["cache_features"] and mismatch
+            if cfg["cache_features"]:
+                events += ["[phase] feature cache miss"] + ["[phase] feature cache hit"] * 21
+            (path / "predictions_split_0.csv").write_text("predictions\n" + ("2" if changed else "1") + "\n")
+            return dict(rc=0, timed_out=False, wall_s=901, timeline=[{"event": e} for e in events],
+                        summary={"ElasticNet": {"per_split": {"0": dict.fromkeys(s1.REQUIRED_METRICS, 1.)}}})
+
+        for mismatch in (False, True):
+            receipt = {}
+            with tempfile.TemporaryDirectory() as td:
+                s1.compare_elasticnet_cache(receipt, run, Path(td), "data", "splits")
+            report = receipt["cache_comparison"]
+            self.assertEqual(report["identical"], not mismatch)
+            self.assertFalse(report["cached_within_15min"])
+            self.assertEqual("repeat" in report["arms"], mismatch)
+            if mismatch:
+                self.assertTrue(report["reference_reproducible"])
+
+    def test_cached_features_isolate_mutating_fits(self):
+        calls = []
+        def load(**kwargs):
+            calls.append(kwargs)
+            return {"row": [1]}
+        cached = s1.cache_gene_features(load)
+        params = dict(feature_type="gene_expression", gene_list="landmark_genes",
+                      data_path="pinned", dataset_name="CTRPv2")
+        cached(**params)["row"][0] = 99
+        self.assertEqual(cached(**params)["row"], [1])
+        self.assertEqual(len(calls), 1)
+        cached(**dict(params, gene_list=None))
+        self.assertEqual(len(calls), 2)
+
+    def test_cache_comparison_requires_real_matching_predictions(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "ElasticNet/predictions/predictions_split_0.csv"
+            p.parent.mkdir(parents=True)
+            for content in ("", "predictions\n", "predictions\nnan\n"):
+                p.write_text(content)
+                with self.assertRaises(ValueError):
+                    s1.prediction_signature(Path(td))
+            p.write_text("predictions\n1.2\n")
+            first = s1.prediction_signature(Path(td))
+            p.write_text("predictions\n1.3\n")
+            self.assertNotEqual(first, s1.prediction_signature(Path(td)))
+
     def test_budget_and_child_timeline(self):
         import sys
         self.assertEqual(s1.TABULAR_FOLD0_TIMEOUT_S, 900)
