@@ -2086,7 +2086,7 @@ Everything NOT here is open and lives in `PLAN.md` §6.
   org's Limits page, 38 requests and 5,000,000 tokens a minute, separate from Kumori Chat's models; we pace at 0.5
   requests a second or less. Labs needed the org admin's switch (on, 2026-10-18; training on the org's other API calls
   was switched off the same minute), and Mistral may train on Labs inputs and outputs, which are public here anyway.
-  Its own key, `SPAREBRAINS_LEANSTRAL_KEY` (shared-connectors-only scope, expires 2027-10-18). The probe on a solved
+  Its own Mistral Labs repo secret (shared-connectors-only scope, expires 2027-10-18). The probe on a solved
   problem: `mathd_algebra_17` proved on the first try, kernel-accepted, 45 s, about 7,800 tokens. Kept off the
   prover's 50 until its bar is graded on 2026-10-24, so neither lane's count includes the other's solves; its own try
   mode `leanstral`. The comparison: the prover made 4 first-time solves in its first day on its 50.
@@ -2886,8 +2886,8 @@ Everything NOT here is open and lives in `PLAN.md` §6.
   like the current kumori.ai page." Code: `kumori/blueprints/sparebrains_site_bp.py`,
   `kumori/templates/sparebrains/`, `kumori/static/css/sparebrains.css`.
 - **Subdomain plumbing.** DNS: CNAME `sparebrains` → `ghs.googlehosted.com` (TTL 600) on
-  kumori.ai's GoDaddy zone, written by the new `kumori/utilities/godaddy_utils.py` (creds
-  `GODADDY_API_KEY`/`GODADDY_API_SECRET` in kumori-404602 Secret Manager; the API answered 200
+  kumori.ai's GoDaddy zone, written by the new `kumori/utilities/godaddy_utils.py` (GoDaddy API
+  credentials in Secret Manager; the API answered 200
   for this account). App Engine domain mapping created, managed certificate pending on DNS.
   A WSGI middleware in kumori `main.py` maps the subdomain onto the blueprint's `/sparebrains`
   prefix so URLs stay clean; the same pages also answer at kumori.ai/sparebrains/.
@@ -2900,8 +2900,8 @@ Everything NOT here is open and lives in `PLAN.md` §6.
   `KUMORI_API_KEY`, which the client reads first. Caller attribution `app_name=eval:sparebrains`.
 - **Router key minted for `sparebrains`:** `kumori_api_keys` id 62,
   scopes `llm.chat, llm.read, catalog.read, sparebrains.write`, owner key, tier experiment,
-  cap 2000 (telemetry only for owner keys). Plaintext lives only in kumori-404602 Secret Manager
-  as `SPAREBRAINS_KUMORI_API_KEY` (same naming as PILGRIMS_/KINDNESS_) and in the repo secret.
+  cap 2000 (telemetry only for owner keys). Plaintext lives only in Secret Manager
+  (under the per-app router key naming convention) and in the repo secret.
 - **Lanes are walked by quality tier, Andy's ladder.** The router labels every lane
   tiny/low/medium/high/frontier. `--order asc --stop-on-accept` asks the cheapest brains first
   and stops a target at its first kernel-verified proof, so the ledger records the lowest tier
